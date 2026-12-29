@@ -1,6 +1,7 @@
 """
 Land fraction of grid cells from the 0.1-degree land mask (<data root>/input/land_mask/land_mask_res0.1.h5; rows from
-90N to 90S, columns from 180W to 180E; 1 = land).
+90N to 90S, columns from 180W to 180E; 1 = land). The mask is that of the W3RA hydrological model (van Dijk et al.,
+2013) at 0.1 degree, as used in PyGLDA (Yang et al., 2025b, GMD 18, 6195-6217).
 
     from src.mesh.land import land_fraction
     frac = land_fraction(lat1, lon1, 0.5)          # (nlat, nlon) in [0, 1] for a cell-centred grid

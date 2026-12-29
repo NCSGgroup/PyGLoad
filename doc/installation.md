@@ -18,7 +18,8 @@ As in PyGLDA v2, only the environment is installed, not the code: the code is us
 ## 1. Environment
 
 PyGLoad has no pinned binary stack (unlike PyGLDA v2, which is locked by WaterGAP 2.2e); any recent scientific
-Python works. Tested with Python 3.13, numpy 2.5, scipy 1.18, h5py 3.16, netCDF4 1.7, geopandas 1.2 and shapely 2.2.
+Python works. Python 3.10 or newer; tested on Linux with Python 3.14, numpy 2.4, scipy 1.17, h5py 3.16, netCDF4 1.7, geopandas 1.1 and
+shapely 2.1 (exact versions in `installation/environment.lock.yml`).
 
 With conda / mamba (recommended), using the setup script:
 
@@ -83,9 +84,12 @@ The data root is organised by role:
 <data root>/
 ├── input/               external sources, only read by PyGLoad
 │   ├── LLN/             load Love numbers and Green's functions
-│   ├── gnss/NGL/        DataHoldings.txt, steps.txt, tenv3/ (studies/GNSS_GRACE/download.py)
+│   ├── gnss/NGL/        DataHoldings.txt, steps.txt, tenv3/, loadpred/<model>.<frame>/, loadpred_cmcf/
+│   │                    (all written by studies/GNSS_GRACE/download.py)
 │   ├── land_mask/       land_mask_res0.1.h5 (removing ocean cells in src.mesh)
 │   ├── mascon/          GRACE mascon NetCDF (a symbolic link is fine) and its 2-degree extract mascon.txt
+│   ├── models/          optional model TWS for the far field, e.g. WaterGAP_OL_global/OL_monthly_*.nc
+│   ├── sample/          the sample data set (doc/sample_data.md)
 │   ├── shp/             region outlines: China/, NorthAmerica/, ...
 │   ├── stations/        station lists and observations, e.g. fu2015_*_digitized.txt
 │   └── reference/       solutions of other software for comparison, e.g. loadvcd.txt (LoadVCD)
@@ -98,7 +102,9 @@ The data root is organised by role:
 │   ├── China_basis_comparison/
 │   ├── inversion_China/
 │   ├── inversion_PNW_Fu2015/
-│   └── GNSS_GRACE/<region>/
+│   ├── GNSS_GRACE/<region>/
+│   ├── GNSS_TWS_validation/<frame>/
+│   └── sample_PNW/      output of examples/sample_pnw.py
 └── temp/                scratch, safe to delete
 ```
 
@@ -127,7 +133,7 @@ The code is not installed. As in PyGLDA v2, it is used directly from the reposit
 ```python
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # repository root (parents[1] for examples/)
 from src.basis.green.gf_basis import GreenFunctionBasis
-import src as pgw                                               # main classes: pgw.LoveNumber, pgw.SlepianBasis, ...
+import src as pgl                                               # main classes: pgl.LoveNumber, pgl.SlepianBasis, ...
 ```
 
 so scripts and tests run from any folder, in the `pygload` environment:

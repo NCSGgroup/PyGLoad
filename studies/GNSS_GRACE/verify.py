@@ -14,7 +14,7 @@ import numpy as np
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repository root, so that `src` is importable
-import src as pgw
+import src as pgl
 from src.config import FileTool
 from src.preprocessing import GNSSDataset
 from src.observations.grace import Mascon, far_field
@@ -58,8 +58,8 @@ def main():
 
     lat_min, lat_max, lon_min, lon_max = C['box']
     g = Mascon.read(FileTool.get_input_dir(C['grace_file'])).anomalies(C['reference'])
-    lln = pgw.LoveNumber().config(lmax=C['lmax'], method=pgw.LLN_Data.Wang).get_Love_number()
-    lln.convert(pgw.Frame.CF)
+    lln = pgl.LoveNumber().config(lmax=C['lmax'], method=pgl.LLN_Data.Wang).get_Love_number()
+    lln.convert(pgl.Frame.CF)
 
     # 1. station check: the whole GRACE load (0.5-degree cells within far_field degrees, 2-degree cells beyond); land
     # only when NTOL was removed from the series, as in run.py
@@ -108,7 +108,7 @@ def main():
         lon1 = np.arange(lon_min - b + r / 2, lon_max + b, r)
         land = land_fraction(lat1, lon1, r) >= C['min_land'] if C['min_land'] else None
         opts = dict(subgrid=r / 4) if C['kernel'] == 'cluster_disk' else {}
-        cells = pgw.GreenFunctionBasis.from_grid(lat1, lon1, r, mask=land, kernel=C['kernel'], **opts)
+        cells = pgl.GreenFunctionBasis.from_grid(lat1, lon1, r, mask=land, kernel=C['kernel'], **opts)
         months = [str(m) for m in inv['months']]
         cx = np.linalg.lstsq(harmonics(decyear(months)), inv['x'], rcond=None)[0]
         dx = seasonal(cx, APR1) - seasonal(cx, OCT1)

@@ -4,18 +4,19 @@ and the inversion of GNSS observations for those loads, with a choice of basis f
 
 The code lives in the folder src/ of the repository and is imported from the repository folder, as in PyGLDA v2:
 scripts put that folder on the path (see examples/ and studies/), then `from src.basis ... import ...` or
-`import src as pgw`. The main classes are available directly:
+`import src as pgl`. The main classes are available directly:
 
-    import src as pgw
-    lln = pgw.LoveNumber().config(lmax=13000, method=pgw.LLN_Data.Wang).get_Love_number()
-    basis = pgw.GreenFunctionBasis.from_grid(lat, lon, 0.25, kernel='cluster_disk')
-    A = basis.design_matrix(station_lat, station_lon, lln, pgw.Displacement.Vertical)
-    sol = pgw.RegularizedLeastSquares(A, sigma, R).solve(d, alpha)
+    import src as pgl
+    lln = pgl.LoveNumber().config(lmax=13000, method=pgl.LLN_Data.Wang).get_Love_number()
+    basis = pgl.GreenFunctionBasis.from_grid(lat, lon, 0.25, kernel='cluster_disk')
+    A = basis.design_matrix(station_lat, station_lon, lln, pgl.Displacement.Vertical)
+    sol = pgl.RegularizedLeastSquares(A, sigma, R).solve(d, alpha)
 
 Subpackages: earth (Love numbers, observables), basis (spherical harmonics, Green's functions, Slepian),
-forward, inversion, observations (GNSS, synthetic), mesh (grids, masks), utils; config holds the data root.
+forward, preprocessing (NGL series, GNSS network), inversion, observations (GRACE and model fields, synthetic data),
+mesh (grids, masks, land fraction), utils; config holds the data root.
 """
-__version__ = '0.9.0'
+__version__ = '1.0.0'
 
 from src.config import FileTool
 from src.utils.enums import Displacement, LLN_Data, LLN_variable, Frame

@@ -3,10 +3,11 @@
 > **PyGLoad**: a multi-basis toolbox for modelling the elastic response of the Earth to surface loading
 > (displacement, geoid, gravity, InSAR line of sight) and for estimating terrestrial water storage from geodetic
 > deformation.
-> Status: development version (not yet released).
-> Reference: Yang, F., Shen, Y., Zhang, W., & Forootan, E. (2025). On the choice of basis functions for modeling
+> Version 1.0.0.
+> References: Yang, F., Shen, Y., Zhang, W., & Forootan, E. (2025). On the choice of basis functions for modeling
 > Earth's elastic deformation due to surface loading. *Journal of Geophysical Research: Solid Earth*, 130,
-> e2025JB031662. https://doi.org/10.1029/2025JB031662
+> e2025JB031662. https://doi.org/10.1029/2025JB031662 — and the PyGLoad paper in *GPS Solutions* (submitted).
+> In this guide, "the paper" and equation or section numbers refer to Yang et al. (2025) unless stated otherwise.
 
 ---
 
@@ -28,6 +29,10 @@
 7. [Choosing a basis function](#7-choosing-a-basis-function)
 8. [InSAR line of sight](#8-insar-line-of-sight)
 9. [Inversion](#9-inversion)
+   - 9.1 [GNSS preprocessing](#91-gnss-preprocessing-srcpreprocessing)
+   - 9.2 [Monthly inversion and comparison with GRACE](#92-monthly-inversion-and-comparison-with-grace)
+   - 9.3 [Load outside the inverted region (far field)](#93-load-outside-the-inverted-region-far-field)
+   - 9.4 [Daily inversions and the common mode](#94-daily-inversions-and-the-common-mode)
 10. [Regional masks](#10-regional-masks)
 11. [Physical constants](#11-physical-constants)
 12. [Tests and demos](#12-tests-and-demos)
@@ -82,8 +87,8 @@ data root set in `installation/pygload_paths.cfg` or by `PYGLOAD_DATA`) and how 
 
 As in PyGLDA v2, the library (folder `src/`) is imported from the repository folder: scripts put that folder on the
 path (`sys.path.insert(0, <repository>)`, see `examples/`), then import `src`. The main classes are available at
-the top level (`import src as pgw`: `pgw.LoveNumber`, `pgw.GreenFunctionBasis`, `pgw.SlepianBasis`,
-`pgw.ForwardModel`, `pgw.RegularizedLeastSquares`, `pgw.Displacement`, ...); the subpackages are:
+the top level (`import src as pgl`: `pgl.LoveNumber`, `pgl.GreenFunctionBasis`, `pgl.SlepianBasis`,
+`pgl.ForwardModel`, `pgl.RegularizedLeastSquares`, `pgl.Displacement`, `pgl.MonthlyInversion`, ...); the subpackages are:
 
 | Package (folder) | Content |
 |---|---|
@@ -93,10 +98,11 @@ the top level (`import src as pgw`: `pgw.LoveNumber`, `pgw.GreenFunctionBasis`, 
 | `src.basis.spherical_harmonic` | `data_class.py` (SHC, GRID), `harmonic.py`, `convert_shc.py`, `sh_basis.py` |
 | `src.basis.green` | Legendre polynomials, point-load (`kernel_point.py`) and disk-load (`kernel_disk.py`) kernels, `gf_basis.py` |
 | `src.forward` | `model.py` (`ForwardModel`, any basis) and grid convolutions `conv_point_mass.py`, `conv_disk.py`, `conv_cluster_disk.py` |
-| `src.inversion` | `solver.py` (`RegularizedLeastSquares`), `regularization.py` |
-| `src.observations` | `gnss.py` (NGL time series), `synthetic.py` (networks, noise, checkerboards) |
-| `src.mesh` | `regular_grid.py`, `shape_mask.py` |
-| `src.utils` | `constants.py`, `enums.py`, `geomath.py`, `mathtool.py` |
+| `src.preprocessing` | `ngl.py` (NGL catalogue, download, load predictions), `series.py` (tenv3 and steps readers), `trajectory.py`, `network.py` (`GNSSNetwork`, `GNSSDataset`) |
+| `src.inversion` | `solver.py` (`RegularizedLeastSquares`), `regularization.py`, `workflow.py` (`MonthlyInversion`, `InversionResult`) |
+| `src.observations` | `grace.py` (`Mascon`, far field, geocentre motion, CM to CF, `compare`), `synthetic.py` (networks, noise, checkerboards) |
+| `src.mesh` | `regular_grid.py`, `shape_mask.py`, `land.py` (land fraction from the W3RA land mask) |
+| `src.utils` | `constants.py`, `enums.py`, `geomath.py`, `mathtool.py`, `h5_structure.py` |
 
 Scripts outside the library: `examples/` (one feature each) and `studies/` (reproducible studies, e.g.
 `studies/GNSS_GRACE/` for GNSS-derived water storage compared with GRACE).
@@ -310,8 +316,8 @@ u_north = dfm.evaluation(points=stations, variable=Displacement.North)
 |---|---|
 | `DiskLoad(lln, radius, thickness=1, check_lmax=True)` | `.configure(residence)`, `.getVertical()`, `.getHorizental()`, `.getGeoidheight()`, `.release()` |
 | `DiskLoad_constrain(lln, radius, thickness=1, constrain_factor=10)` | sets the response beyond `constrain_factor x radius` to **zero** (approximation) |
-| `Disk.GFA_displacement(lln, verbose=False)` | `.configure(grids={'lat','lon','radius','EWH'}, cf=None)` (`EWH` in metres); `cf=K` uses `DiskLoad_constrain`. `.evaluation(points, variable)` |
-| `Disk.GFA_regular_grid(lln)` | as 6.2, `.evaluation(points, variable, resolution=2)` |
+| `conv_disk.GFA_displacement(lln, verbose=False)` | `.configure(grids={'lat','lon','radius','EWH'}, cf=None)` (`EWH` in metres); `cf=K` uses `DiskLoad_constrain`. `.evaluation(points, variable)` |
+| `conv_disk.GFA_regular_grid(lln)` | as 6.2, `.evaluation(points, variable, resolution=2)` |
 | `grid2radius(lat_center, grid_size)` | equal-area disk radius of a cell (degree, metre) |
 
 ### 6.5 Clustered disk-load Green's function (CD-LGF)
@@ -319,7 +325,7 @@ u_north = dfm.evaluation(points=stations, variable=Displacement.North)
 Each cell is split into sub-cells, each represented by a small disk (Sect. 7 of the paper). Two routes:
 
 **At any points (recommended):** `GreenFunctionBasis` with `kernel='cluster_disk'` (see 6.7). The D-LGF of every
-distinct sub-disk radius is computed once on a dense grid of distances (`DiskLoad.DiskLoadTable`: one Legendre
+distinct sub-disk radius is computed once on a dense grid of distances (`DiskLoadTable` in `kernel_disk.py`: one Legendre
 series per radius, step radius/200 across the disk and its edge) and interpolated; the interpolation error is about
 1e-5 of the kernel peak (vertical, geoid) and 3e-5 (horizontal), and no far-field truncation is applied. A regional
 2-deg mascon grid of 25 cells with 0.1-deg sub-cells (N = 13 000) takes about 4 s for 200 stations.
@@ -490,7 +496,7 @@ A = ForwardModel(basis, lln13k).design_matrix(sta_lat, sta_lon, observables=(Dis
                                               Displacement.North, Displacement.East))                    # stacked U, N, E
 sigma = np.concatenate([np.full(n_sta, 2e-3), np.full(2 * n_sta, 0.7e-3)])                              # [m]
 solver = RegularizedLeastSquares(A, sigma, R=smoothness(basis.lat, basis.lon, 2.0))
-alpha, curve = solver.choose_alpha(d, method='gcv')          # 'gcv' | 'wgcv' (omega=...) | 'lcurve'
+alpha, curve = solver.choose_alpha(d, method='gcv')          # 'gcv' | 'wgcv' (omega=...) | 'lcurve' | 'discrepancy'
 sol = solver.solve(d, alpha)                                 # d: (N_obs,) or (ntime, N_obs): many epochs at once
 ewh = basis.load_synthesis(sol.x, grid_lat, grid_lon)        # EWH [m]
 Rm, Cx = solver.resolution_matrix(alpha), solver.covariance(alpha)
@@ -500,11 +506,12 @@ Rm, Cx = solver.resolution_matrix(alpha), solver.covariance(alpha)
 |---|---|
 | `RegularizedLeastSquares(A, sigma, R=None)` | `sigma` scalar or per observation; `R` default identity. `alpha` is relative: the matrix used is alpha * trace(N)/trace(R) * R |
 | `.solve(d, alpha)` | returns `Solution(x, alpha, residual_norm, seminorm, dof, sigma0)` |
-| `.choose_alpha(d, alphas=None, method='gcv', omega=1.0)` | GCV (Golub et al., 1979), weighted GCV (Chung et al., 2008), L-curve corner (Hansen, 1992); default grid 1e-6 ... 1e2 |
+| `.choose_alpha(d, alphas=None, method='gcv', omega=1.0, plausible=None)` | GCV (Golub et al., 1979), weighted GCV (`'wgcv'`, Chung et al., 2008), L-curve corner (`'lcurve'`, Hansen, 1992), discrepancy principle (`'discrepancy'`); default grid 1e-6 ... 1e2 |
 | `.resolution_matrix(alpha)`, `.covariance(alpha)` | (N + alpha R)^-1 N and the formal noise covariance |
-| `Regularization.identity(n)` | Slepian / SH coefficients |
-| `Regularization.smoothness(lat, lon, res)` | first differences between neighbouring cells (graph Laplacian), mascon bases |
-| `Regularization.area_weighted_identity(lat)` | mean-square EWH over the cells |
+| `regularization.identity(n)` | damping; Slepian / SH coefficients |
+| `regularization.smoothness(lat, lon, res)` | first differences between neighbouring cells (gradient), mascon bases |
+| `regularization.curvature(lat, lon, res)` | second differences between neighbouring cells, mascon bases; used by the example studies |
+| `regularization.area_weighted_identity(lat)` | mean-square EWH over the cells |
 
 `src/observations/synthetic.py` provides `synthetic_network` (Poisson-disk station positions inside a region), `add_noise`
 and `checkerboard` for closed-loop tests; `studies/China/inversion.py` runs closed-loop and checkerboard
@@ -594,13 +601,41 @@ ds = remove_far_field(ds, w.anomalies(('2006-01', '2016-12')), lln, exclude=cell
 
 | Option | Meaning |
 |---|---|
-| `land=True` | predict the land load only (land fraction from `input/land_mask`). Use it when the non-tidal ocean loading (NTOL) was removed from the series: CSR, JPL and GSFC mascons restore the de-aliasing product over the ocean, so predicting the ocean mascons would remove ocean loading twice. Always use it for model fields. |
+| `land=True` | predict the land load only (land fraction from the 0.1° W3RA land mask in `input/land_mask`). Use it when the non-tidal ocean loading (NTOL) was removed from the series: CSR, JPL and GSFC mascons restore the de-aliasing product over the ocean, so predicting the ocean mascons would remove ocean loading twice. Always use it for model fields. |
 | `near=12.0`, `coarse=2.0` | 0.5-degree cells within `near` degrees of the region and 2-degree cells over the rest of the globe (0.004 mm RMS from 0.5-degree cells everywhere at the PNW stations); `near=None` uses every cell of the grid given |
 | `exclude=None` | predict the whole load (e.g. to compare stations with GRACE) |
 
 Months without data are interpolated (gaps up to 3 months) or, in longer gaps and outside the period of the field,
 taken from a fit of mean, trend, annual and semi-annual terms. In `studies/GNSS_GRACE/config.py`: `far_field`,
 `far_field_global` and `far_field_model`.
+
+### 9.4 Daily inversions and the common mode
+
+Daily series use the same chain with daily epochs (Pacific Northwest and Hurricane Harvey examples of the GPS Solutions
+paper):
+
+```python
+net.daily()                                                         # instead of net.monthly()
+ds = net.to_dataset(components=('U', 'N', 'E'), reference=('2017-08-01', '2017-08-24'))
+ds = ds.event_qc(window=('2017-08-01', '2017-10-10'))               # event quality control (Milliner et al., 2018)
+ds = ds.remove_common_mode(reference=(31.0, 33.5, -99.0, -97.0))    # stack of stations assumed to be unloaded
+inv = MonthlyInversion(basis, lln, ds, components=('U', 'N', 'E'), R=regularization.curvature(lat, lon, res))
+res = inv.run(inv.choose_alpha(method='gcv', months=inv.months()[::10])).running_mean(3)   # 3-day means
+```
+
+| Item | Meaning |
+|---|---|
+| `GNSSNetwork.daily()` | daily epochs; the sigma of a day is the day-to-day scatter of the station about its monthly mean |
+| `GNSSDataset.event_qc(window, min_fraction=0.7, max_noise_ratio=3.0)` | keeps stations with at least 70 % of the days in the window and day-to-day noise at most 3 times the network median; then `clean(min_years=1)` suffices |
+| `GNSSDataset.remove_common_mode(reference)` | subtracts, per epoch and component, the mean of the reference stations (a box, a mask or a list of names; Wdowinski et al., 1997) |
+| `MonthlyInversion(..., common_mode=('N', 'E'))` | estimates one offset per epoch and component with the load instead (monthly horizontals); monthly vertical inversions use none |
+| `InversionResult.running_mean(n=3)` | averages n consecutive epochs |
+
+The regional level of a daily inversion depends on which stations are assumed unloaded: for Hurricane Harvey it changes
+by a factor of about 2 between stations north-west of the rain and a distant ring. Report the range; the reference is
+the argument of `remove_common_mode`. The `HARVEY` settings in `studies/GNSS_GRACE/config.py` (`step='day'`,
+`cme_reference`, event quality control; the ring as `cme_reference=dict(center=..., min_km=700, max_km=1300)`) give a
+complete daily setup.
 
 ---
 
@@ -636,7 +671,8 @@ taken from a fit of mean, trend, annual and semi-annual terms. In `studies/GNSS_
 ## 12. Tests and demos
 
 ```bash
-python -m pytest tests -q       # consistency tests (needs <data root>/input/LLN)
+python -m pytest tests -q       # 60 tests (those needing <data root>/input/LLN are skipped without it)
+python examples/sample_pnw.py   # the sample data chain (doc/sample_data.md), about 1 min
 python examples/slepian_truncation.py # Slepian truncation error over a regional mask
 python studies/China/basis_comparison.py   # all bases over China, CSR mascon load (~10 min)
 python studies/China/inversion.py           # closed-loop and checkerboard inversion tests (~2 min)
@@ -646,7 +682,9 @@ python studies/China/inversion.py           # closed-loop and checkerboard inver
 functions retained) against SH, the Green's-function basis against the grid convolutions of `src.forward`, agreement
 of SH and point-mass forward models, LOS and load synthesis. `tests/test_consistency.py` checks the constants, Love-number frames, kernel shapes, north/east projection, the
 spherical-harmonic schemes, Slepian equivalence for every observable, the gravity kernel against Wang et al. (2012)
-and the above/below gravity relation.
+and the above/below gravity relation. `tests/test_preprocessing.py`, `test_gnss.py`, `test_inversion.py` and
+`test_workflow.py` cover the NGL readers and load predictions, the cleaning and quality control, the solver and the
+choice of the regularisation, the far field, the frame conversion and an end-to-end run on synthetic NGL files.
 
 ---
 
@@ -667,18 +705,42 @@ and the above/below gravity relation.
 
 - Bevis, M., Melini, D., & Spada, G. (2016). On computing the geoelastic response to a disk load. *Geophysical
   Journal International*, 205(3), 1804-1812. https://doi.org/10.1093/gji/ggw115
+- Blewitt, G., Hammond, W. C., & Kreemer, C. (2018). Harnessing the GPS data explosion for interdisciplinary science.
+  *Eos*, 99. https://doi.org/10.1029/2018EO104623
 - Blewitt, G. (2003). Self-consistency in reference frames, geocenter definition, and surface loading of the solid
   Earth. *Journal of Geophysical Research*, 108(B2), 2103. https://doi.org/10.1029/2002JB002082
+- Chung, J., Nagy, J. G., & O'Leary, D. P. (2008). A weighted-GCV method for Lanczos-hybrid regularization.
+  *Electronic Transactions on Numerical Analysis*, 28, 149-167.
+- Dill, R., & Dobslaw, H. (2013). Numerical simulations of global-scale high-resolution hydrological crustal
+  deformations. *Journal of Geophysical Research: Solid Earth*, 118, 5008-5017. https://doi.org/10.1002/jgrb.50353
 - Farrell, W. E. (1972). Deformation of the Earth by surface loads. *Reviews of Geophysics*, 10(3), 761-797.
   https://doi.org/10.1029/RG010i003p00761
+- Golub, G. H., Heath, M., & Wahba, G. (1979). Generalized cross-validation as a method for choosing a good ridge
+  parameter. *Technometrics*, 21(2), 215-223. https://doi.org/10.1080/00401706.1979.10489751
+- Hansen, P. C. (1992). Analysis of discrete ill-posed problems by means of the L-curve. *SIAM Review*, 34(4), 561-580.
+  https://doi.org/10.1137/1034115
+- Khan, S. A., et al. (2016). Geodetic measurements reveal similarities between post-Last Glacial Maximum and
+  present-day mass loss from the Greenland ice sheet. *Science Advances*, 2(9), e1600931.
+  https://doi.org/10.1126/sciadv.1600931
+- Milliner, C., et al. (2018). Tracking the weight of Hurricane Harvey's stormwater using GPS data. *Science Advances*,
+  4, eaau2477. https://doi.org/10.1126/sciadv.aau2477
+- Schumacher, M., King, M. A., Rougier, J., Sha, Z., Khan, S. A., & Bamber, J. L. (2018). A new global GPS data set for
+  testing and improving modelled GIA uplift rates. *Geophysical Journal International*, 214, 2164-2176.
+  https://doi.org/10.1093/gji/ggy235
 - Simons, F. J., Dahlen, F. A., & Wieczorek, M. A. (2006). Spatiospectral concentration on a sphere. *SIAM Review*,
   48(3), 504-536. https://doi.org/10.1137/S0036144504445765
 - Sneeuw, N. (1994). Global spherical harmonic analysis by least-squares and numerical quadrature methods in
   historical perspective. *Geophysical Journal International*, 118(3), 707-716.
   https://doi.org/10.1111/j.1365-246X.1994.tb03995.x
+- van Dijk, A. I. J. M., Peña-Arancibia, J. L., Wood, E. F., Sheffield, J., & Beck, H. E. (2013). Global analysis of
+  seasonal streamflow predictability using an ensemble prediction system and observations from 6192 small catchments
+  worldwide. *Water Resources Research*, 49, 2729-2746. https://doi.org/10.1002/wrcr.20251 (W3RA; source of the land mask)
 - Wang, H., Xiang, L., Jia, L., Jiang, L., Wang, Z., Hu, B., & Gao, P. (2012). Load Love numbers and Green's functions
   for elastic Earth models PREM, iasp91, ak135, and modified models with refined crustal structure from Crust 2.0.
   *Computers & Geosciences*, 49, 190-199. https://doi.org/10.1016/j.cageo.2012.06.022
+- Wdowinski, S., Bock, Y., Zhang, J., Fang, P., & Genrich, J. (1997). Southern California permanent GPS geodetic array:
+  spatial filtering of daily positions for estimating coseismic and postseismic displacements induced by the 1992
+  Landers earthquake. *Journal of Geophysical Research*, 102(B8), 18057-18070. https://doi.org/10.1029/97JB01378
 - Yang, F., Shen, Y., Zhang, W., & Forootan, E. (2025). On the choice of basis functions for modeling Earth's elastic
   deformation due to surface loading. *Journal of Geophysical Research: Solid Earth*, 130, e2025JB031662.
   https://doi.org/10.1029/2025JB031662

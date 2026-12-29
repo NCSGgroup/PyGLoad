@@ -92,10 +92,10 @@ for p in ["numpy", "scipy", "h5py", "netCDF4", "threadpoolctl", "geopandas", "sh
         print(f"  {'SKIP' if p == 'pygmt' else 'FAIL'} {p:14s} {type(e).__name__}: {e}")
         if p != "pygmt": bad.append(p)
 sys.path.insert(0, sys.argv[1])          # what every PyGLoad script does: the repository folder on the path
-import src as pgw
-print(f"  OK   PyGLoad code  {pgw.__version__} ({pgw.__file__})")
+import src as pgl
+print(f"  OK   PyGLoad code  {pgl.__version__} ({pgl.__file__})")
 try:
-    print("  data root:", pgw.FileTool.get_data_dir())
+    print("  data root:", pgl.FileTool.get_data_dir())
 except Exception as e:
     print("  data root: not set yet:", e)
 sys.exit(1 if bad else 0)

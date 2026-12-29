@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repository root, so that `src` is importable
-import src as pgw
+import src as pgl
 from src.config import FileTool
 from src.preprocessing import GNSSDataset
 from src.inversion.workflow import MonthlyInversion
@@ -44,8 +44,8 @@ def main(components='U'):
     print('%d stations, %d months, components %s' % (len(ds.names), len(ds.months), components))
 
     # 1. Earth model: PREM-based Love numbers of Wang et al. (2012), centre-of-figure frame (as the series)
-    lln = pgw.LoveNumber().config(lmax=13000, method=pgw.LLN_Data.Wang).get_Love_number()
-    lln.convert(pgw.Frame.CF)
+    lln = pgl.LoveNumber().config(lmax=13000, method=pgl.LLN_Data.Wang).get_Love_number()
+    lln.convert(pgl.Frame.CF)
 
     # 2. far field: the GRACE land load outside the cells (the ocean load is in NTOL, already removed). The sample grid
     # reaches 12 degrees beyond the box; the full study also adds the rest of the globe (0.2 mm RMS at the stations)
@@ -57,11 +57,11 @@ def main(components='U'):
     # 3. basis: one disk per 0.5-degree land cell (D-LGF); any other basis works the same way
     lat1 = np.arange(BOX[0] - b + RES / 2, BOX[1] + b, RES)
     lon1 = np.arange(BOX[2] - b + RES / 2, BOX[3] + b, RES)
-    cells = pgw.GreenFunctionBasis.from_grid(lat1, lon1, RES, mask=land_fraction(lat1, lon1, RES) >= 0.3, kernel='disk')
+    cells = pgl.GreenFunctionBasis.from_grid(lat1, lon1, RES, mask=land_fraction(lat1, lon1, RES) >= 0.3, kernel='disk')
 
     # 4. monthly regularised inversion (curvature), one alpha by GCV; horizontals get a monthly common mode
     inv = MonthlyInversion(cells, lln, ds, components=tuple(components),
-                           R=pgw.regularization.curvature(cells.lat, cells.lon, RES), common_mode=('N', 'E'))
+                           R=pgl.regularization.curvature(cells.lat, cells.lon, RES), common_mode=('N', 'E'))
     res = inv.run(inv.choose_alpha(method='gcv'))
 
     # 5. regional series over the land in the box, its formal uncertainty, and the comparison with GRACE

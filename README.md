@@ -11,9 +11,13 @@ functions share one interface, so every computation can be repeated with another
 - **Forward modelling**: GNSS displacement (up, north, east), geoid, gravity and InSAR line of sight from a load.
 - **GNSS preprocessing**: download of NGL station series, offsets, outliers, data selection, monthly means and
   quality control, following Schumacher et al. (2018).
-- **Inversion**: regularised monthly inversion of a GNSS network for water storage, with the regularisation chosen
-  automatically.
-- **Comparison with GRACE**: regional water storage and mass from GNSS against GRACE mascons.
+- **Configuration checks**: disk radii from the cell area, the Love-number degree each kernel needs and the degree the
+  station spacing resolves are derived and checked, with warnings when a basis exceeds what the network resolves.
+- **Consistency corrections**: CM to CF frame conversion, non-tidal atmospheric and ocean loading, removal of the load
+  outside the region (from GRACE or a hydrological model) and network common modes.
+- **Inversion**: regularised monthly or daily inversion of vertical and horizontal displacements for water storage,
+  with formal uncertainties and the regularisation chosen automatically (GCV, L-curve or discrepancy principle).
+- **Comparison**: regional water storage and mass from GNSS against GRACE mascons and gridded hydrological models.
 
 ## Getting started
 
@@ -23,7 +27,7 @@ bash installation/setup_env.sh install --data-root /path/to/PyGLoad_external_dat
 conda activate pygload
 ```
 
-The script creates the Python environment, registers a data folder outside the code and checks the setup; the code
+Requires Python 3.10 or newer (tested on Linux). The script creates the Python environment, registers a data folder outside the code and checks the setup; the code
 itself needs no installation (scripts import `src` from the repository). Put the load Love numbers in the input
 folder of the data folder.
 
@@ -55,6 +59,16 @@ Step-by-step instructions are in the [installation guide](doc/installation.md).
 Data never live in the code folder: inputs, caches and results all go to the data folder chosen at installation.
 
 ## Citation
+
+Please cite the software release and the papers:
+
+> Yang, F., Schumacher, M., Zhang, W., & Forootan, E. (2026). PyGLoad: an open-source Python toolbox for
+> GNSS loading modelling and terrestrial water storage inversion (v1.0.0) [Software]. Zenodo.
+> https://doi.org/10.5281/zenodo.XXXXXXX *(DOI added at release)*
+
+> Yang, F., Schumacher, M., Zhang, W., & Forootan, E. PyGLoad: an open-source Python toolbox for GNSS
+> loading modelling and terrestrial water storage inversion with interchangeable basis functions. *GPS Solutions*
+> (submitted).
 
 > Yang, F., Shen, Y., Zhang, W., & Forootan, E. (2025). On the choice of basis functions for modeling Earth's elastic
 > deformation due to surface loading. *Journal of Geophysical Research: Solid Earth*, 130, e2025JB031662.

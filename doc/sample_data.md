@@ -31,10 +31,10 @@ Small differences (third digit) are possible with other BLAS libraries.
 
 | File (under `input/`) | Content | Source and terms |
 |---|---|---|
-| `sample/PNW_dataset_UNE.npz` | 508 NGL stations in 41–50° N, 125–116° W; monthly displacement anomalies 2006–2022 (U, N, E) and their sigmas [m] (`GNSSDataset.load`) | Derived from NGL IGS20 daily series (Blewitt et al., 2018) with `studies/GNSS_GRACE/run.py`, step 1: offsets and trajectory removed, ESMGFZ non-tidal atmospheric and ocean loading (Dill and Dobslaw, 2013) removed, converted from CM to CF with the seasonal geocentre motion of the CSR mascons. Cite NGL and ESMGFZ when you use it |
+| `sample/PNW_dataset_UNE.npz` | 508 NGL stations in 41–50° N, 125–116° W; monthly displacement anomalies 2006–2022 (U, N, E) and their sigmas [m] (`GNSSDataset.load`) | Derived from NGL IGS20 daily series (Blewitt et al., 2018) with `studies/GNSS_GRACE/run.py`, step 1: offsets and trajectory removed, ESMGFZ non-tidal atmospheric and ocean loading (Dill and Dobslaw, 2013, CF frame) removed, converted from CM to CF with the seasonal geocentre motion of the CSR mascons. Cite NGL and ESMGFZ when you use it |
 | `mascon/CSR_RL0603_mascons_PNW_sample.nc` | CSR GRACE/GRACE-FO RL06.3 mascons, 29–62° N, 137–104° W, all months to the release date | Subset of Save (2020), doi:10.15781/cgq9-nh24; Save et al. (2016) |
 | `LLN/Wang.dat` | Load Love numbers to degree 13 000 (PREM, Wang et al., 2012) | Wang et al. (2012), Computers & Geosciences 49, 190–199 |
-| `land_mask/land_mask_res0.1.h5` | Global 0.1° land mask | *Source to be stated* |
+| `land_mask/land_mask_res0.1.h5` | Global 0.1° land mask (1 = land) | Land mask of the W3RA hydrological model (van Dijk et al., 2013) at 0.1°, as used in PyGLDA (Yang et al., 2025b) |
 
 The sample replaces two steps of the full study by their results: the GNSS preprocessing (which needs the NGL series)
 and the global part of the far field (the grid reaches 12° beyond the region; the rest of the globe adds 0.2 mm RMS at
@@ -50,6 +50,12 @@ comparison with GRACE) runs as in `studies/GNSS_GRACE/`.
 - Save, H. (2020). CSR GRACE and GRACE-FO RL06 Mascon Solutions v02. https://doi.org/10.15781/cgq9-nh24
 - Save, H., Bettadpur, S., & Tapley, B. D. (2016). High-resolution CSR GRACE RL05 mascons. *J. Geophys. Res. Solid
   Earth*, 121, 7547–7569. https://doi.org/10.1002/2016JB013007
+- van Dijk, A. I. J. M., Peña-Arancibia, J. L., Wood, E. F., Sheffield, J., & Beck, H. E. (2013). Global analysis of
+  seasonal streamflow predictability using an ensemble prediction system and observations from 6192 small catchments
+  worldwide. *Water Resources Research*, 49, 2729–2746. https://doi.org/10.1002/wrcr.20251
 - Wang, H., Xiang, L., Jia, L., et al. (2012). Load Love numbers and Green's functions for elastic Earth models PREM,
   iasp91, ak135, and modified models with refined crustal structure from Crust 2.0. *Computers & Geosciences*, 49,
   190–199. https://doi.org/10.1016/j.cageo.2012.06.022
+- Yang, F., Schumacher, M., Retegui-Schiettekatte, L., van Dijk, A. I. J. M., & Forootan, E. (2025b). PyGLDA: a
+  fine-scale python-based global land data assimilation system for integrating satellite gravity data into
+  hydrological models. *Geosci. Model Dev.*, 18, 6195–6217. https://doi.org/10.5194/gmd-18-6195-2025

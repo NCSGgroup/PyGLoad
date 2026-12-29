@@ -6,13 +6,13 @@ sample data package (see [sample_data.md](sample_data.md)) contains only the ite
 | Data | Used for | Source | Terms | Cite |
 |---|---|---|---|---|
 | GNSS daily position series (tenv3, IGS20) and steps file | preprocessing | Nevada Geodetic Laboratory (NGL), geodesy.unr.edu; downloaded by `studies/GNSS_GRACE/download.py` | free use with citation (NGL terms of use) | Blewitt et al. (2018) |
-| Non-tidal atmospheric (NTAL) and ocean (NTOL) loading predictions per station | corrections | ESMGFZ products, distributed by NGL at `geodesy.unr.edu/gps_timeseries/loadpredictions/{ntal,ntol}.{cm,cf}/<site>` (both frames; stored in `loadpred/<model>.<frame>/`); the older combined files `tenv3_loadpredictions/SITE.tenv3` (CF) were withdrawn by NGL in 2026 | free use with citation | Dill and Dobslaw (2013) |
-| CM → CF translation per station (optional) | frame conversion | NGL (`loadpred/cmcf/`) | as NGL | Blewitt et al. (2018) |
+| Non-tidal atmospheric (NTAL) and ocean (NTOL) loading predictions per station | corrections | ESMGFZ products, distributed by NGL at `geodesy.unr.edu/gps_timeseries/loadpredictions/{ntal,ntol}.{cm,cf}/<site>` (both frames; stored in `input/gnss/NGL/loadpred/<model>.<frame>/`; PyGLoad uses CF by default); the older combined files `tenv3_loadpredictions/SITE.tenv3` (CF) were withdrawn by NGL in 2026 | free use with citation | Dill and Dobslaw (2013) |
+| CM → CF translation per station (optional) | frame conversion | NGL (stored in `input/gnss/NGL/loadpred_cmcf/`) | as NGL | Blewitt et al. (2018) |
 | CSR GRACE/GRACE-FO RL06.3 mascons | far field, geocentre motion, comparison (subset in sample) | Center for Space Research, University of Texas at Austin | free use with citation | Save (2020), doi:10.15781/cgq9-nh24; Save et al. (2016) |
 | JPL RL06.3 mascons (optional) | comparison | NASA JPL / PO.DAAC | free use with citation | Watkins et al. (2015); Wiese et al. (2016) |
 | Load Love numbers (PREM, iasp91, ak135 and crustal variants) | all bases (Wang.dat in sample) | Wang et al. (2012), supplementary tables | academic use with citation | Wang et al. (2012) |
 | Load Love numbers to high degree (optional) | kernels | Bevis et al. (2016) | academic use with citation | Bevis et al. (2016) |
-| 0.1° land mask (in sample) | land cells, land-only far field | *to be stated by the authors* | *to be stated* | — |
+| 0.1° land mask (in sample) | land cells, land-only far field | land mask of the W3RA hydrological model at 0.1°, as used in PyGLDA | redistributed with the sample data | van Dijk et al. (2013); Yang et al. (2025b) |
 | LISFLOOD run lisfHR3a (daily, 0.5°, 2007–2020; regional extracts) | evaluation of the example studies | L. Jensen, GFZ Helmholtz Centre for Geosciences (OS LISFLOOD, ERA5 forcing, water use on) | CC BY 4.0 | Jensen et al. (2025); van der Knijff et al. (2010) |
 | WaterGAP 2.2e open loop (monthly, 0.5°, 2002–2016) | GRACE-independent far field, evaluation | computed by the authors with PyGLDA v2 and the reprogrammed WaterGAP 2.2e (30-member ensemble mean, GSWP3-W5E5 forcing) | available from the authors on request | Müller Schmied et al. (2024); Nyenah et al. (2025); Yang et al. (2025b) |
 | HydroSHEDS / shapefiles (optional) | regional masks | HydroSHEDS | HydroSHEDS licence | Lehner and Grill (2013) |
@@ -44,6 +44,9 @@ When you publish results obtained with PyGLoad, cite the data you used and PyGLo
 - van der Knijff, J. M., Younis, J., & De Roo, A. P. J. (2010). LISFLOOD: a GIS-based distributed model for river basin
   scale water balance and flood simulation. *Int. J. Geogr. Inf. Sci.*, 24, 189–212.
   https://doi.org/10.1080/13658810802549154
+- van Dijk, A. I. J. M., Peña-Arancibia, J. L., Wood, E. F., Sheffield, J., & Beck, H. E. (2013). Global analysis of
+  seasonal streamflow predictability using an ensemble prediction system and observations from 6192 small catchments
+  worldwide. *Water Resour. Res.*, 49, 2729–2746. https://doi.org/10.1002/wrcr.20251
 - Wang, H., et al. (2012). Load Love numbers and Green's functions for elastic Earth models PREM, iasp91, ak135, and
   modified models with refined crustal structure from Crust 2.0. *Computers & Geosciences*, 49, 190–199.
   https://doi.org/10.1016/j.cageo.2012.06.022

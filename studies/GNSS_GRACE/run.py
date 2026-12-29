@@ -16,7 +16,7 @@ import numpy as np
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repository root, so that `src` is importable
-import src as pgw
+import src as pgl
 from src.config import FileTool
 from src.preprocessing import GNSSNetwork, GNSSDataset, read_ngl_steps, ngl
 from src.inversion.workflow import MonthlyInversion
@@ -77,7 +77,7 @@ def preprocess(out):
     ds = net.to_dataset(components=C['components'], reference=C.get('gnss_reference', C['reference']))
     if frame == 'grace':
         # geocentre motion of the same GRACE solution as the comparison (degree 1 only: no regional signal)
-        lln = pgw.LoveNumber().config(lmax=C['lmax'], method=pgw.LLN_Data.Wang).get_Love_number()
+        lln = pgl.LoveNumber().config(lmax=C['lmax'], method=pgl.LLN_Data.Wang).get_Love_number()
         g = Mascon.read(FileTool.get_input_dir(C['grace_file'])).anomalies(C['reference'])
         ds = cm_to_cf(ds, g, lln)
         del g
@@ -101,13 +101,13 @@ def main():
     r, b = C['resolution'], C['buffer']
     lat1 = np.arange(lat_min - b + r / 2, lat_max + b, r)
     lon1 = np.arange(lon_min - b + r / 2, lon_max + b, r)
-    lln = pgw.LoveNumber().config(lmax=C['lmax'], method=pgw.LLN_Data.Wang).get_Love_number()
-    lln.convert(pgw.Frame.CF)
+    lln = pgl.LoveNumber().config(lmax=C['lmax'], method=pgl.LLN_Data.Wang).get_Love_number()
+    lln.convert(pgl.Frame.CF)
     opts = dict(subgrid=r / 4) if C['kernel'] == 'cluster_disk' else {}
     # cells on land only (no station constrains the ocean, where the inversion would otherwise place water)
     land = land_fraction(lat1, lon1, r) >= C['min_land'] if C['min_land'] else None
-    cells = pgw.GreenFunctionBasis.from_grid(lat1, lon1, r, mask=land, kernel=C['kernel'], **opts)
-    R = pgw.regularization.curvature(cells.lat, cells.lon, r)
+    cells = pgl.GreenFunctionBasis.from_grid(lat1, lon1, r, mask=land, kernel=C['kernel'], **opts)
+    R = pgl.regularization.curvature(cells.lat, cells.lon, r)
     grace_file = FileTool.get_input_dir(C['grace_file'])
     if C.get('far_field'):
         # water outside the cells, predicted from GRACE, is removed first: GNSS alone cannot tell it from water inside

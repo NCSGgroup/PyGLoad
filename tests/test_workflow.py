@@ -5,7 +5,7 @@ with a synthetic GRACE mascon file holding the same load.
 import numpy as np
 import pytest
 
-import src as pgw
+import src as pgl
 from src.preprocessing import GNSSNetwork
 from src.inversion.workflow import MonthlyInversion
 from src.observations.grace import Mascon, compare
@@ -28,7 +28,7 @@ def time_function(t):
 def write_network(folder, cells, lln, n=40, seed=0):
     rng = np.random.default_rng(seed)
     slat, slon = rng.uniform(44, 48, n), rng.uniform(4, 9, n)
-    gain = cells.design_matrix(slat, slon, lln, pgw.Displacement.Vertical) @ pattern(cells.lat, cells.lon)
+    gain = cells.design_matrix(slat, slon, lln, pgl.Displacement.Vertical) @ pattern(cells.lat, cells.lon)
     days = np.arange(np.datetime64('2010-01-01'), np.datetime64('2018-01-01'))
     t = np.array([int(str(d)[:4]) + ((d - np.datetime64(str(d)[:4] + '-01-01')).astype(int) + 0.5) /
                   (366 if int(str(d)[:4]) % 4 == 0 else 365) for d in days])
@@ -67,19 +67,19 @@ def write_grace(path, months):
 
 @pytest.fixture(scope='module')
 def lln():
-    return pgw.LoveNumber().config(lmax=2000, method=pgw.LLN_Data.PREM).get_Love_number()
+    return pgl.LoveNumber().config(lmax=2000, method=pgl.LLN_Data.PREM).get_Love_number()
 
 
 def test_gnss_to_grace(tmp_path, lln):
     lo2, la2 = np.meshgrid(LON1, LAT1)
-    cells = pgw.GreenFunctionBasis.from_grid(LAT1, LON1, RES, kernel='point_mass')
+    cells = pgl.GreenFunctionBasis.from_grid(LAT1, LON1, RES, kernel='point_mass')
     files = write_network(tmp_path, cells, lln)
 
     net = GNSSNetwork.from_files(files).clean(detect_jumps=True).monthly().spatial_filter(radius_km=300)
     assert net.stations[3].qc['n_detected_jumps'] == 1 and len(net.stations) == 40
     ds = net.to_dataset(components=('U',), reference=('2011-01', '2016-12'))
 
-    R = pgw.regularization.curvature(cells.lat, cells.lon, RES)
+    R = pgl.regularization.curvature(cells.lat, cells.lon, RES)
     inv = MonthlyInversion(cells, lln, ds, components=('U',), R=R)
     alpha = inv.choose_alpha(method='gcv')
     res = inv.run(alpha)
@@ -122,8 +122,8 @@ def test_far_field_ignores_the_load_inside_and_predicts_the_load_outside(lln):
     m = Mascon(['2020-01', '2020-02'], lat, lon, ewh)
     months, p = far_field(m, np.array([45.0]), np.array([5.0]), lln, exclude=(40, 50, 0, 10))
     assert abs(p[0, 0]) < 1e-9                                     # load only inside: nothing predicted
-    cells = pgw.GreenFunctionBasis.from_grid(lat.reshape(-1, 2).mean(1), lon.reshape(-1, 2).mean(1), 0.5, kernel='disk')
-    direct = cells.design_matrix(np.array([45.0]), np.array([5.0]), lln, pgw.Displacement.Vertical) @ \
+    cells = pgl.GreenFunctionBasis.from_grid(lat.reshape(-1, 2).mean(1), lon.reshape(-1, 2).mean(1), 0.5, kernel='disk')
+    direct = cells.design_matrix(np.array([45.0]), np.array([5.0]), lln, pgl.Displacement.Vertical) @ \
         ewh[1].reshape(lat.size // 2, 2, lon.size // 2, 2).mean((1, 3)).ravel()
     assert p[1, 0] < 0 and abs(p[1, 0] - direct[0]) < 0.05 * abs(direct[0])   # outside load: as the full forward
 
@@ -223,11 +223,11 @@ def test_geocentre_is_a_rigid_translation_and_cm_to_cf_removes_it(lln):
     m, T = geocentre(g, lln, resolution=2.0, n_points=200)
     assert np.abs(T).max() > 1e-4                                   # a load off the pole moves the centre of mass
     plat, plon = np.array([45.0, -30.0, 10.0]), np.array([-120.0, 140.0, 20.0])
-    cells = pgw.GreenFunctionBasis.from_grid(lat, lon, 2.0, kernel='disk')
+    cells = pgl.GreenFunctionBasis.from_grid(lat, lon, 2.0, kernel='disk')
     u = unit_vectors(plat, plon)
-    for c, obs in (('U', pgw.Displacement.Vertical), ('N', pgw.Displacement.North), ('E', pgw.Displacement.East)):
+    for c, obs in (('U', pgl.Displacement.Vertical), ('N', pgl.Displacement.North), ('E', pgl.Displacement.East)):
         d = 0
-        for frame, sign in ((pgw.Frame.CM, 1), (pgw.Frame.CF, -1)):
+        for frame, sign in ((pgl.Frame.CM, 1), (pgl.Frame.CF, -1)):
             l_ = copy.deepcopy(lln)
             l_.convert(frame)
             d = d + sign * (ewh.reshape(12, -1) @ cells.design_matrix(plat, plon, l_, obs).T)
@@ -243,18 +243,18 @@ def test_geocentre_is_a_rigid_translation_and_cm_to_cf_removes_it(lln):
 def test_common_mode_keeps_a_network_wide_horizontal_signal_out_of_the_load(lln):
     """a uniform north offset (not loading) is estimated as common mode, and the load is recovered"""
     from src.preprocessing import GNSSDataset
-    cells = pgw.GreenFunctionBasis.from_grid(LAT1, LON1, RES, kernel='disk')
+    cells = pgl.GreenFunctionBasis.from_grid(LAT1, LON1, RES, kernel='disk')
     rng = np.random.default_rng(3)
     slat, slon = rng.uniform(44.2, 47.8, 60), rng.uniform(4.2, 8.8, 60)
     months = ['2015-%02d' % m for m in range(1, 13)]
     x = np.array([pattern(cells.lat, cells.lon) * np.sin(2 * np.pi * (k + 0.5) / 12) for k in range(12)])
     obs = {c: x @ cells.design_matrix(slat, slon, lln, d).T for c, d in
-           (('U', pgw.Displacement.Vertical), ('N', pgw.Displacement.North), ('E', pgw.Displacement.East))}
+           (('U', pgl.Displacement.Vertical), ('N', pgl.Displacement.North), ('E', pgl.Displacement.East))}
     offset = 3e-3 * np.cos(2 * np.pi * (np.arange(12) + 0.5) / 12)              # 3 mm, not loading
     obs['N'] = obs['N'] + offset[:, None]
     ds = GNSSDataset([str(i) for i in range(60)], slat, slon, months, obs,
                      {c: np.full((12, 60), 5e-4) for c in obs}, ('U', 'N', 'E'), (months[0], months[-1]))
-    R = pgw.regularization.curvature(cells.lat, cells.lon, RES)
+    R = pgl.regularization.curvature(cells.lat, cells.lon, RES)
     err = {}
     for cm in ((), ('N', 'E')):
         inv = MonthlyInversion(cells, lln, ds, R=R, common_mode=cm)
@@ -277,13 +277,13 @@ def test_compare_detrended_ignores_a_trend_missing_from_the_estimate():
 
 def test_daily_inversion_matches_the_truth_and_averages_to_months(tmp_path, lln):
     """daily epochs through the same chain; compare() averages them to months"""
-    cells = pgw.GreenFunctionBasis.from_grid(LAT1, LON1, RES, kernel='point_mass')
+    cells = pgl.GreenFunctionBasis.from_grid(LAT1, LON1, RES, kernel='point_mass')
     files = write_network(tmp_path, cells, lln, n=30, seed=1)
     net = GNSSNetwork.from_files(files).clean().daily()
     ds = net.to_dataset(components=('U',), reference=('2011-01', '2016-12'))
     assert len(ds.months[0]) == 10 and len(ds.months) == 2922                  # 'YYYY-MM-DD', 2010-2017
     assert 1.9e-3 < np.nanmedian(ds.sigma['U']) <= 3.0e-3                      # daily noise 2 mm, formal 3 mm
-    R = pgw.regularization.curvature(cells.lat, cells.lon, RES)
+    R = pgl.regularization.curvature(cells.lat, cells.lon, RES)
     inv = MonthlyInversion(cells, lln, ds, components=('U',), R=R)
     days = [d for d in inv.months(20) if '2015' <= d < '2016']
     alpha = inv.choose_alpha(months=days[::10])

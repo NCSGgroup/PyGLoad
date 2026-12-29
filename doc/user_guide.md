@@ -562,6 +562,24 @@ choice for global grids; `conv_cluster_disk.py` keeps the template route of the 
 
 ## 7. Choosing a basis function
 
+**First principle.** The configuration of a basis follows from theory, not from the data fit, because the fit does not reveal a
+wrong choice. An example from `studies/GNSS_GRACE` with 0.5-degree point masses, relative to disks:
+
+| Love numbers to degree | Regional annual amplitude (Pacific Northwest, California) | Largest change of a sub-region | Data fit (median RMS) |
+|---|---|---|---|
+| 360 = 180/0.5 (correct) | +0.4 %, +0.6 % | 8 % | 2.07, 2.18 mm |
+| 13 000 (aliased) | -8 %, -18 % | -46 % | 2.18, 2.25 mm |
+
+The conditions of each basis:
+
+| Basis | Set by the load grid (spacing D; Yang et al., 2025) | If violated | Set by the stations (spacing s, Section 9.2) |
+|---|---|---|---|
+| Spherical harmonics | degree L = 180/D | higher: aliasing; lower: over-smoothing | L <= 180/s |
+| Point masses | Love numbers to N = 180/D | higher: aliasing, strongest in the horizontal; lower: over-smoothing | cell coverage |
+| D-LGF | disk area = cell area at each latitude; N >= max(720/radius, 10 000); small cells | truncation and near-field errors | cell coverage |
+| CD-LGF | sub-disks of 0.1-0.2 deg; N for the sub-disk (12 800 for 0.1 deg) | as D-LGF | cell coverage |
+| Slepian functions | L <= 90/D on the grid of the region; number of functions (Shannon number) | inaccurate functions, artefacts; truncation error | L <= 180/s |
+
 Following Yang et al. (2025), first decide what a grid value represents:
 
 | Grid value represents | Typical data | Recommended basis | Configuration |
@@ -693,7 +711,7 @@ starting point before the inversion (rules of Yang et al., 2025, combined with t
 ```python
 from src.inversion.workflow import recommend_configuration
 recommend_configuration(ds.lat, ds.lon)                                 # the 508 stations of the sample data
-# station_spacing 0.48, lmax 373, region_grid 0.24, min_resolution 0.30, resolution 0.30, love_lmax 10000
+# station_spacing 0.48, lmax 373, region_grid 0.24, min_resolution 0.30, resolution 0.30, love_lmax 10000, point_mass_lmax 610
 recommend_configuration(ds.lat, ds.lon, resolution=0.5, subgrid=0.125)  # love_lmax 12719 for these cluster disks
 ```
 
@@ -704,9 +722,10 @@ recommend_configuration(ds.lat, ds.lon, resolution=0.5, subgrid=0.125)  # love_l
 | `region_grid` | coarsest grid that may define the Slepian region at that degree, 90/lmax [deg] |
 | `min_resolution` | smallest cell for which 75 % of the network area lies within one cell of a station [deg] |
 | `love_lmax` | Love-number degree required by the smallest disk of size `resolution` or `subgrid` |
+| `point_mass_lmax` | Love-number degree for point masses, the Nyquist degree 180/resolution |
 
 It is a recommendation; the choice is yours. PyGLoad only warns, and continues, when the Love numbers are too short for
-the disks, a degree exceeds 180/s (stations), 180/resolution (load grid, spherical harmonics) or 90/resolution (region
+the disks or not truncated at 180/resolution for point masses, a degree exceeds 180/s (stations), 180/resolution (load grid, spherical harmonics) or 90/resolution (region
 grid, Slepian), more than 25 % of the network area lies farther than one cell from a station, or stations lie outside the
 cells (`inv.stations_outside` gives their indices). Extend the cells 1-2 degrees beyond the network and confirm the
 choice with a checkerboard test.

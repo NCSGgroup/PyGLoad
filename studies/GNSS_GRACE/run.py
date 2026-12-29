@@ -145,6 +145,9 @@ def main():
         if ring:
             ds = ds.select(box=C['box'])               # the far reference stations are not inverted
     t0 = time.time()
+    if C['kernel'] == 'point_mass':     # point masses: Love numbers to the Nyquist degree of the cells (Yang et al., 2025)
+        lln = pgl.LoveNumber().config(lmax=int(round(180 / r)), method=pgl.LLN_Data.Wang).get_Love_number()
+        lln.convert(pgl.Frame.CF)
     inv = MonthlyInversion(cells, lln, ds, components=C['components'], R=R, common_mode=C.get('common_mode', ()))
     # daily: one alpha from every 15th day (the choice is stable, and GCV on every day would take long)
     epochs = inv.months(5)

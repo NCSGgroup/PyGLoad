@@ -58,6 +58,7 @@ def recommend_configuration(lat, lon, resolution=None, subgrid=None):
         min_resolution    smallest cell for which 75% of the area lies within one cell of a station [deg]
         resolution        cell size used for the next entry [deg]
         love_lmax         Love-number degree required by the smallest disk (Eq. 24)
+        point_mass_lmax   Love-number degree for point masses, the Nyquist degree 180/resolution of the cells
     """
     from src.basis.green.kernel_disk import DiskLoad
     d = distance_to_network(lat, lon)
@@ -67,7 +68,7 @@ def recommend_configuration(lat, lon, resolution=None, subgrid=None):
     res = finest if resolution is None else float(resolution)
     radius = (subgrid or res) * np.sqrt(np.cos(np.radians(np.abs(np.asarray(lat, float)).max())) / np.pi)
     return dict(station_spacing=s, lmax=lmax, region_grid=90.0 / lmax, min_resolution=finest, resolution=res,
-                love_lmax=DiskLoad.required_lmax(radius))
+                love_lmax=DiskLoad.required_lmax(radius), point_mass_lmax=int(round(180.0 / res)))
 
 
 class MonthlyInversion:

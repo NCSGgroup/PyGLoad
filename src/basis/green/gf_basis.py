@@ -24,8 +24,8 @@ x_j [m], and the response is the convolution with the load Green's function (Sec
 with psi_ij the angular distance between point i and cell j, K the kernel of the observable and s_j = rho_w area_j
 (point mass) or 1 (disk, cluster_disk: the kernels are already per metre thickness).
 
-The Love numbers must reach a degree consistent with the cell size: L >= 180 / resolution for the point mass
-(Sect. 4) and N >= max(720 / r, 10000) for the disk and the sub-disks of the cluster (Eq. 24, see
+The Love-number degree must suit the kernel and the cell size (a first principle of PyGLoad; Yang et al., 2025): N = 180 / resolution
+for the point mass (Sect. 4; higher degrees alias, lower ones over-smooth) and N >= max(720 / r, 10000) for the disk and the sub-disks of the cluster (Eq. 24, see
 DiskLoad.required_lmax; about 12 800 for a 0.1-deg sub-grid at the equator).
 """
 
@@ -54,7 +54,8 @@ class GreenFunctionBasis(Basis):
                            where it is the cell size that is partitioned)
         :param subgrid: sub-cell size [degree] of cluster_disk (e.g. 0.1; 0.1-0.2 recommended by Yang et al., 2025);
                         resolution / subgrid must be an integer
-        :param check_lmax: warn if the Love numbers are too short for the disk radius (Eq. 24)
+        :param check_lmax: warn if the Love-number degree does not suit the kernel: below Eq. 24 for disks, different
+                           from 180 / resolution for point masses on a regular grid
         :param tabulate: disk kernel only: True (default) evaluates the D-LGF from a DiskLoadTable (one Legendre
                          series per distinct radius, interpolated, ~1e-5 of the peak; fast for many cells); False
                          evaluates the series of DiskLoad directly at every point (exact, slow for large N)
@@ -133,6 +134,7 @@ class GreenFunctionBasis(Basis):
         if cached is not None and cached[0] is lln:
             return cached[1]
         if self.kernel == 'point_mass':
+            self._check_point_mass(lln)
             kernels = LGF_truncation(lln=lln)
         elif self.kernel == 'disk' and self.tabulate:
             kernels = DiskLoadTable(lln, np.unique(self.radius), thickness=1, check_lmax=self.check_lmax)
@@ -146,6 +148,20 @@ class GreenFunctionBasis(Basis):
             kernels = DiskLoadTable(lln, radii, thickness=1, check_lmax=self.check_lmax)
         self._cache = {key: (lln, kernels)}
         return kernels
+
+    def _check_point_mass(self, lln):
+        """warn if the Love numbers are not truncated at the Nyquist degree of the cells (point masses only)"""
+        if not self.check_lmax or not self.resolution:
+            return
+        nyquist = int(round(180.0 / self.resolution))
+        if abs(lln.lmax - nyquist) > 0.01 * nyquist:
+            import warnings
+            warnings.warn('point masses on %g-degree cells: Love numbers to degree %d, but the Nyquist degree is '
+                          '180/resolution = %d (Yang et al., 2025): %s. In an inversion this changes the water storage, '
+                          'while the data fit stays similar'
+                          % (self.resolution, lln.lmax, nyquist,
+                             'higher degrees are aliased' if lln.lmax > nyquist else 'the response is over-smoothed'),
+                          stacklevel=3)
 
     @staticmethod
     def _table_response(T, dlat, dlon, radius, lat, lon, variable):

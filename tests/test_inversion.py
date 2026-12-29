@@ -169,3 +169,20 @@ def test_recommended_configuration_passes_the_checks():
     assert c['region_grid'] == 90 / c['lmax'] and 0.3 < c['min_resolution'] < 0.8
     assert c['love_lmax'] == 10000                                        # large disks: the lower bound of Eq. 24
     assert recommend_configuration(lat, lon, resolution=0.5, subgrid=0.05)['love_lmax'] > 25000
+
+
+def test_point_masses_need_the_nyquist_degree():
+    """point masses alias when the Love numbers exceed 180 / resolution, and over-smooth below it: both warn"""
+    import warnings
+    import src as pgl
+    from src.inversion.workflow import recommend_configuration
+    lat, lon = np.meshgrid(np.arange(41, 50, 0.5), np.arange(-125, -116, 0.5), indexing='ij')
+    c = recommend_configuration(lat.ravel(), lon.ravel(), resolution=2.0)
+    assert c['point_mass_lmax'] == 90
+    cells = pgl.GreenFunctionBasis.from_grid(np.arange(41, 50, 2.0), np.arange(-125, -116, 2.0), 2.0, kernel='point_mass')
+    for n, expected in ((90, 0), (360, 1), (45, 1)):
+        lln = pgl.LoveNumber().config(lmax=n, method=pgl.LLN_Data.PREM).get_Love_number()
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter('always')
+            cells.design_matrix([45.0], [-120.0], lln)
+        assert sum('Nyquist' in str(x.message) for x in w) == expected

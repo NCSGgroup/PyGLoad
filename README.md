@@ -36,8 +36,10 @@ for your own series.
 - **Forward modelling**: GNSS displacement (up, north, east), geoid, gravity and InSAR line of sight from a load.
 - **GNSS preprocessing**: download of NGL station series, offsets, outliers, data selection, monthly means and
   quality control, following Schumacher et al. (2018).
-- **Configuration checks**: disk radii from the cell area, the Love-number degree each kernel needs and the degree the
-  station spacing resolves are derived and checked, with warnings when a basis exceeds what the network resolves.
+- **Theory-based configuration, the first principle of PyGLoad**: the data fit does not reveal a wrongly configured basis, so
+  the disk radius, the Love-number degree of each kernel, the degree of spectral bases and the cell size follow from theory
+  (Yang et al., 2025) and from the station network. PyGLoad recommends them and warns about departures
+  ([user guide, Section 7](doc/user_guide.md#7-choosing-a-basis-function)).
 - **Consistency corrections**: conversion of the series to the CF frame, non-tidal atmospheric and ocean loading, removal of the load
   outside the region (from GRACE or a hydrological model) and network common modes.
 - **Inversion**: regularised monthly or daily inversion of vertical and horizontal displacements for water storage,

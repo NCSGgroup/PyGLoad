@@ -15,15 +15,12 @@ authors:
   - family-names: Schumacher
     given-names: Maike
     affiliation: "Geodesy Group, Aalborg University"
-  - family-names: Mehrnegar
-    given-names: Nooshin
-    affiliation: "GFZ Helmholtz Centre for Geosciences"
   - family-names: Zhang
     given-names: Weihang
     affiliation: "The Ohio State University"
   - family-names: Forootan
     given-names: Ehsan
-    affiliation: "Geodesy Group, Aalborg University"
+    affiliation: "Geodesy Group, Aalborg University; School of Geographical Sciences, University of Bristol"
 preferred-citation:
   type: article
   title: "On the choice of basis functions for modeling Earth's elastic deformation due to surface loading"

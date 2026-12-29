@@ -1,6 +1,10 @@
+"""
+GRID CONVOLUTION: sums the point-load kernels of src/basis/green/kernel_point.py over a global grid of cells to give displacements
+at points (fast route for global grids). For any basis and for inversion use src/forward/model.py (ForwardModel).
+"""
 import numpy as np
 from src.earth.love_numbers import LoveNumber, LLN_Data  # LLN_Data: re-exported for examples/forward_point_mass.py
-from src.basis.green.point_load import LGF_truncation
+from src.basis.green.kernel_point import LGF_truncation
 from src.utils.enums import Displacement
 from src.utils.geomath import GeoMathKit
 from src.utils.constants import EarthConstant

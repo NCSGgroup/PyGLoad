@@ -1,4 +1,7 @@
 """
+KERNEL: response of ONE unit load at angular distance psi. For the response of a whole grid of loads see
+src/forward/conv_*.py; for the design matrix see gf_basis.py.
+
 KERNEL of a single disk load (1 m EWH): response K(psi) at angular distance psi [deg] (paper Eq. 17).
     DiskLoad          : D-LGF of one radius
     DiskLoad_constrain: D-LGF set to zero beyond K * radius (approximation)

@@ -1,6 +1,11 @@
+"""
+GRID CONVOLUTION: sums the disk-load kernels of src/basis/green/kernel_disk.py (sub-disks of each cell) over a global
+grid of cells to give displacements at points (fast route for global grids). For any basis and for inversion use
+src/forward/model.py (ForwardModel).
+"""
 import numpy as np
 from src.earth.love_numbers import LoveNumber
-from src.basis.green.disk_load import DiskLoad
+from src.basis.green.kernel_disk import DiskLoad
 from src.utils.enums import Displacement
 from src.utils.geomath import GeoMathKit
 from src.mesh.regular_grid import regular
@@ -99,7 +104,7 @@ class cluster_disk_fast:
     Approximate version of cluster_disk: beyond 8 deg (measured from sub-disk no. 100) the response of EVERY sub-disk
     is replaced by that of sub-disk no. 100, so the cell must contain more than 100 sub-cells. Kept for
     reproducibility; for new work use cluster_disk or GreenFunctionBasis(kernel='cluster_disk'), which is exact
-    and faster (tabulated kernels, src/basis/green/disk_load.DiskLoadTable).
+    and faster (tabulated kernels, src/basis/green/kernel_disk.DiskLoadTable).
     """
 
     def __init__(self, lln: LoveNumber, verbose=False):

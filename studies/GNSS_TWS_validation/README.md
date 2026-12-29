@@ -122,7 +122,7 @@ The data package holds the per-station reference results; `verify.py --reference
 - NGL decimal years use 365.25-day years, while `GNSSNetwork.monthly()` assigns days to months with 365/366-day years
   (`_decyear_to_month` in `src/preprocessing/series.py`); a day near a month boundary can fall into the neighbouring
   month. The published series were made this way and the study keeps it, so the numbers reproduce.
-- `LGF_Kummer.getVertical_exclude_d0` (`src/basis/green/point_load.py`) is not used by the study.
+- `LGF_Kummer.getVertical_exclude_d0` (`src/basis/green/kernel_point.py`) is not used by the study.
 - CSR replaces its mascon file every month; the November 2026 file has the same 2003–2016 fields as the October 2024
   file used for the paper. NGL reprocesses its series and extends `steps.txt`; use the files of the data package to
   reproduce the published numbers.

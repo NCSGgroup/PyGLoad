@@ -1,5 +1,5 @@
 """
-BASIS built from the kernels of point_load.py and disk_load.py: many cells, any stations, design matrix.
+BASIS built from the kernels of kernel_point.py and kernel_disk.py: many cells, any stations, design matrix.
 One class, three methods of the paper selected with `kernel`:
 
     finite LGF : GreenFunctionBasis.from_grid(lat, lon, res, mask, kernel='point_mass')
@@ -35,8 +35,8 @@ from src.utils.constants import EarthConstant
 from src.utils.enums import Displacement
 from src.utils.geomath import GeoMathKit
 from src.basis.base import Basis
-from src.basis.green.point_load import LGF_truncation
-from src.basis.green.disk_load import DiskLoad, DiskLoadTable
+from src.basis.green.kernel_point import LGF_truncation
+from src.basis.green.kernel_disk import DiskLoad, DiskLoadTable
 
 
 class GreenFunctionBasis(Basis):

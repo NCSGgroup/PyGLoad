@@ -14,7 +14,7 @@ from src.basis.spherical_harmonic.sh_basis import SphericalHarmonicBasis
 from src.basis.slepian import SlepianBasis
 from src.basis.green.gf_basis import GreenFunctionBasis
 from src.forward.model import ForwardModel
-from src.forward import point_mass as PointMass, disk as Disk
+from src.forward import conv_point_mass as PointMass, conv_disk as Disk
 
 RES = 2.0
 LMAX = 90
@@ -126,9 +126,9 @@ def test_los_and_load_synthesis(lln, load):
 
 @pytest.mark.filterwarnings("ignore::UserWarning")
 def test_cluster_disk_basis_equals_templates(tmp_path):
-    """CD-LGF basis (tabulated kernels, any points) == direct sum of sub-disks in src/forward/disk_cluster.py"""
-    from src.forward.disk_cluster import cluster_disk
-    from src.basis.green.disk_load import DiskLoad, DiskLoadTable
+    """CD-LGF basis (tabulated kernels, any points) == direct sum of sub-disks in src/forward/conv_cluster_disk.py"""
+    from src.forward.conv_cluster_disk import cluster_disk
+    from src.basis.green.kernel_disk import DiskLoad, DiskLoadTable
     lln = LoveNumber().config(lmax=3000, method=LLN_Data.PREM).get_Love_number()
 
     psi = np.r_[np.linspace(0, 0.5, 400)[1:], np.linspace(0.5, 180, 400)]

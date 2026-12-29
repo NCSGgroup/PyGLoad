@@ -12,7 +12,7 @@ TEMP = str(FileTool.get_temp_dir()) + '/'   # <data root>/temp/
 
 import numpy as np
 from src.utils.enums import Displacement
-from src.forward.point_mass import GFA_displacement, LoveNumber, LLN_Data, Grids_generation, \
+from src.forward.conv_point_mass import GFA_displacement, LoveNumber, LLN_Data, Grids_generation, \
     GFA_regular_grid
 import netCDF4 as nc
 from pathlib import Path

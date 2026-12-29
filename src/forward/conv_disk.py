@@ -1,6 +1,10 @@
+"""
+GRID CONVOLUTION: sums the disk-load kernels of src/basis/green/kernel_disk.py over a global grid of cells to give displacements
+at points (fast route for global grids). For any basis and for inversion use src/forward/model.py (ForwardModel).
+"""
 import numpy as np
 from src.earth.love_numbers import LoveNumber
-from src.basis.green.disk_load import DiskLoad, DiskLoad_constrain
+from src.basis.green.kernel_disk import DiskLoad, DiskLoad_constrain
 from src.utils.enums import Displacement
 from src.utils.geomath import GeoMathKit
 from src.mesh.regular_grid import regular

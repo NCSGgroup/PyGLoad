@@ -1,4 +1,4 @@
-"""Legendre polynomials P_n(cos psi), used by the kernels in point_load.py and disk_load.py."""
+"""Legendre polynomials P_n(cos psi), used by the kernels in kernel_point.py and kernel_disk.py."""
 import numpy as np
 
 

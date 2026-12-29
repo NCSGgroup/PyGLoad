@@ -7,7 +7,7 @@ Basis-independent forward model: load (EWH) -> observables at points, for any Ba
     out = fm.run(x, sta_lat, sta_lon, observables=(Displacement.Vertical, Displacement.North, Displacement.East))
     A = fm.design_matrix(sta_lat, sta_lon, observables=(...))     # stacked operator for inversion
 
-The convolution classes in disk.py, point_mass.py and disk_cluster.py remain available for large global grids and the
+The convolution classes in conv_disk.py, conv_point_mass.py and conv_cluster_disk.py remain available for large global grids and the
 cluster-disk templates; ForwardModel is the common entry point used by the flow control and the inversion.
 """
 

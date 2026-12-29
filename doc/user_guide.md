@@ -91,8 +91,8 @@ the top level (`import src as pgw`: `pgw.LoveNumber`, `pgw.GreenFunctionBasis`, 
 | `src.earth` | load Love numbers (`love_numbers.py`) and observable definitions (`observables.py`) |
 | `src.basis` | common interface `base.py` (class `Basis`); `slepian.py` (class `SlepianBasis`) |
 | `src.basis.spherical_harmonic` | `data_class.py` (SHC, GRID), `harmonic.py`, `convert_shc.py`, `sh_basis.py` |
-| `src.basis.green` | Legendre polynomials, point-load (`point_load.py`) and disk-load (`disk_load.py`) kernels, `gf_basis.py` |
-| `src.forward` | `model.py` (`ForwardModel`, any basis) and grid convolutions `point_mass.py`, `disk.py`, `disk_cluster.py` |
+| `src.basis.green` | Legendre polynomials, point-load (`kernel_point.py`) and disk-load (`kernel_disk.py`) kernels, `gf_basis.py` |
+| `src.forward` | `model.py` (`ForwardModel`, any basis) and grid convolutions `conv_point_mass.py`, `conv_disk.py`, `conv_cluster_disk.py` |
 | `src.inversion` | `solver.py` (`RegularizedLeastSquares`), `regularization.py` |
 | `src.observations` | `gnss.py` (NGL time series), `synthetic.py` (networks, noise, checkerboards) |
 | `src.mesh` | `regular_grid.py`, `shape_mask.py` |
@@ -233,7 +233,7 @@ Truncated series G(alpha) = a/M sum_{n<=N} h_n P_n(cos alpha) (Eq. 7). Equivalen
 matches the load resolution (N = 180/res); larger N aliases (Sect. 4 of the paper).
 
 ```python
-from src.forward.point_mass import GFA_displacement, Grids_generation
+from src.forward.conv_point_mass import GFA_displacement, Grids_generation
 from src.utils.constants import EarthConstant
 
 grids = Grids_generation.Equal_angular_distance(resolution=res)       # 'lat', 'lon', 'area' (m^2), flattened
@@ -258,7 +258,7 @@ g = fm.evaluation(points=stations, variable=Displacement.Gravity)       # m/s^2
 | `.evaluation(points, variable, resolution=2)` | `resolution` = grid spacing in degrees |
 
 ```python
-from src.forward.point_mass import GFA_regular_grid
+from src.forward.conv_point_mass import GFA_regular_grid
 lo2, la2 = np.meshgrid(lon, lat)
 fm = GFA_regular_grid(lln90)
 fm.configure(grids=grids)
@@ -272,7 +272,7 @@ Kernels per kg of load as a function of angular distance (degrees). `LGF_truncat
 `LGF_Kummer` adds the closed-form asymptotic part (Eq. 14), which converges for any N (Fig. 3 of the paper).
 
 ```python
-from src.basis.green.point_load import LGF_Kummer, LGF_truncation
+from src.basis.green.kernel_point import LGF_Kummer, LGF_truncation
 lln10k = LoveNumber().config(lmax=10000, method=LLN_Data.PREM).get_Love_number()
 k = LGF_Kummer(lln10k).configure(residence=np.array([0.1, 1.0, 10.0]))   # angular distance, degree
 print(k.getVertical(), k.getHorizental(), k.getGeoidheight(), k.getGravity())  # per kg of load
@@ -295,8 +295,8 @@ A uniform disk of thickness 1 m EWH (Eqs. 16-21). The expansion must satisfy Eq.
 N >= max(2 x 360/radius, 10 000) (`DiskLoad.required_lmax(radius)`); a `UserWarning` is issued otherwise.
 
 ```python
-from src.basis.green.disk_load import DiskLoad
-from src.forward.disk import GFA_displacement as DiskForward, grid2radius
+from src.basis.green.kernel_disk import DiskLoad
+from src.forward.conv_disk import GFA_displacement as DiskForward, grid2radius
 print(DiskLoad.required_lmax(0.5))
 radius = grid2radius(lat_center=grids['lat'], grid_size=res)[0]           # equal-area disk radius, degree
 dgrid = {'lat': grids['lat'], 'lon': grids['lon'], 'radius': radius, 'EWH': ewh.reshape(-1, 1)}  # EWH in metre
@@ -343,7 +343,7 @@ returns the sub-disk centres and radii of cell j.
 per latitude row, saved, and reused by rolling along longitude on a regular grid.
 
 ```python
-from src.forward.disk_cluster import cluster_disk, GFA_displacement_from_template
+from src.forward.conv_cluster_disk import cluster_disk, GFA_displacement_from_template
 cd = cluster_disk(lln2k)
 cd.configure(grid={'lat': 45.0, 'lon': 5.0, 'delta_lat': 2.0, 'delta_lon': 2.0}, small_disk=0.5)
 tpl = cd.template(points=stations, variable=Displacement.Vertical, postfix='demo')   # -> <data root>/cache/LGD_template
@@ -435,8 +435,8 @@ A = fm.design_matrix(sta_lat, sta_lon, observables=(Displacement.Vertical, 'LOS'
 ```
 
 `run` returns a dict {observable: values}; `design_matrix` stacks the observables row-wise (observable by
-observable). The grid convolutions in `src/forward/point_mass.py`, `disk.py` and `disk_cluster.py` remain the faster
-choice for global grids; `disk_cluster.py` keeps the template route of the CD-LGF.
+observable). The grid convolutions in `src/forward/conv_point_mass.py`, `conv_disk.py` and `conv_cluster_disk.py` remain the faster
+choice for global grids; `conv_cluster_disk.py` keeps the template route of the CD-LGF.
 
 ---
 

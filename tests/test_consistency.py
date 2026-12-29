@@ -11,8 +11,8 @@ from src.utils.constants import EarthConstant
 from src.utils.enums import LLN_Data, LLN_variable, Frame
 from src.utils.geomath import GeoMathKit
 from src.earth.love_numbers import LoveNumber
-from src.basis.green.point_load import LGF_truncation, LGF_Kummer
-from src.basis.green.disk_load import DiskLoad
+from src.basis.green.kernel_point import LGF_truncation, LGF_Kummer
+from src.basis.green.kernel_disk import DiskLoad
 from src.basis.spherical_harmonic.harmonic import Harmonic
 
 
@@ -136,8 +136,8 @@ def _ring(lat0, lon0, dist_deg, n=8):
 def test_north_east_projection_point_and_disk():
     """North/East from LGF and D-LGF: constant magnitude on a ring, pointing towards the load, |u_h| = |v|."""
     from src.utils.enums import Displacement
-    from src.forward.disk import GFA_displacement as DiskFM
-    from src.forward.point_mass import GFA_displacement as PointFM
+    from src.forward.conv_disk import GFA_displacement as DiskFM
+    from src.forward.conv_point_mass import GFA_displacement as PointFM
     lln = LoveNumber().config(lmax=2000, method=LLN_Data.PREM).get_Love_number()
     lat0, lon0 = 45., 10.
     plat, plon = _ring(lat0, lon0, 5.)

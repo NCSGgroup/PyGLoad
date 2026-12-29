@@ -15,7 +15,7 @@ import numpy as np
 
 from src.utils.enums import Displacement
 from src.earth.love_numbers import LoveNumber, LLN_Data
-from src.forward.disk import GFA_displacement, grid2radius, GFA_regular_grid
+from src.forward.conv_disk import GFA_displacement, grid2radius, GFA_regular_grid
 import netCDF4 as nc
 from pathlib import Path
 from src.utils.geomath import GeoMathKit

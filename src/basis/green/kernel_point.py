@@ -1,4 +1,7 @@
 """
+KERNEL: response of ONE unit load at angular distance psi. For the response of a whole grid of loads see
+src/forward/conv_*.py; for the design matrix see gf_basis.py.
+
 KERNEL of a single point load: response K(psi) at angular distance psi [deg] (paper Eqs. 8, 12).
     LGF_truncation : finite LGF (truncated at the degree of the Love numbers)
     LGF_Kummer     : point-load LGF with Kummer's transformation

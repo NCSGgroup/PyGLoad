@@ -16,7 +16,7 @@ from src.earth.love_numbers import LoveNumber, LLN_Data
 import netCDF4 as nc
 from pathlib import Path
 from src.utils.geomath import GeoMathKit
-from src.forward.disk_cluster import GFA_displacement_from_template
+from src.forward.conv_cluster_disk import GFA_displacement_from_template
 
 
 def demo1_convolve():

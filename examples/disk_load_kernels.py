@@ -11,7 +11,7 @@ TEMP = str(FileTool.get_temp_dir()) + '/'   # <data root>/temp/
 import pygmt
 import numpy as np
 from src.earth.love_numbers import LoveNumber, LLN_Data
-from src.basis.green.disk_load import DiskLoad
+from src.basis.green.kernel_disk import DiskLoad
 
 
 def demo1():

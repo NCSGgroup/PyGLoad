@@ -282,12 +282,12 @@ def unit_vectors(lat, lon):
             'E': np.c_[-np.sin(l), np.cos(l), np.zeros_like(f)]}
 
 
-def cm_to_cf(dataset, mascon, lln, detrend=True, resolution=2.0, seasonal=True):
+def cm_to_cf(dataset, mascon=None, lln=None, detrend=True, resolution=2.0, seasonal=True):
     """
-    GNSSDataset converted from CM (as the NGL series) to CF with the geocentre motion of the SAME global mascon
-    solution that the results are compared with (geocentre), instead of an external geocentre model. With NGL's own
-    translation (Altamimi et al. 2023) the GNSS seasonal cycle in California lagged the GRACE prediction by 3 weeks
-    and was 20% larger; with the GRACE-consistent one the lag is 5 days and the ratio about 1.
+    GNSSDataset converted from CM (as the NGL IGS20 series) to CF.
+    :param mascon: None (default): the ITRF2020 seasonal translation, as in NGL's CM:CF files (src.earth.geocentre). It is
+                   the translation that the IGS20 series carry. Or a global Mascon: the seasonal geocentre motion of that
+                   solution (geocentre; needs lln), which leaves the difference between the two in the series
     :param detrend: remove the linear trend over the GNSS months, as for the station series
     :param seasonal: use only the mean, annual and semi-annual terms of the GRACE geocentre motion. Its month-to-month
                      part (1-3 mm RMS per axis, largest in Z) is mostly GRACE degree-1 noise: kept, it lowered the
@@ -295,14 +295,19 @@ def cm_to_cf(dataset, mascon, lln, detrend=True, resolution=2.0, seasonal=True):
     """
     import copy
     out = copy.deepcopy(dataset)
-    months, T = geocentre(mascon, lln, resolution)
-    t, tg = _decyear(dataset.months), _decyear(months)
-    if seasonal:
-        cols = [0, 2, 3, 4, 5]                                                  # no trend: removed per station anyway
-        T = np.array([_harmonics(t)[:, cols] @ np.linalg.lstsq(_harmonics(tg)[:, cols], T[:, j], rcond=None)[0]
-                      for j in range(3)]).T
+    t = _decyear(dataset.months)
+    if mascon is None:
+        from src.earth.geocentre import itrf2020_translation
+        T = itrf2020_translation(t, average=1 / 12 if len(str(dataset.months[0])) == 7 else 0.0)
     else:
-        T = np.array([_to_months(t, tg, T[:, j]) for j in range(3)]).T      # (n_month, 3)
+        months, T = geocentre(mascon, lln, resolution)
+        tg = _decyear(months)
+        if seasonal:
+            cols = [0, 2, 3, 4, 5]                                              # no trend: removed per station anyway
+            T = np.array([_harmonics(t)[:, cols] @ np.linalg.lstsq(_harmonics(tg)[:, cols], T[:, j], rcond=None)[0]
+                          for j in range(3)]).T
+        else:
+            T = np.array([_to_months(t, tg, T[:, j]) for j in range(3)]).T  # (n_month, 3)
     u = unit_vectors(dataset.lat, dataset.lon)
     for c in dataset.components:
         p = T @ u[c].T                                                          # (n_month, N)

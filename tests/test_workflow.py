@@ -335,20 +335,22 @@ def test_event_qc_keeps_loaded_stations_and_rejects_gaps_and_noise():
     assert len(out.names) == n - 2 and out.values['U'].shape == (nd, n - 2)
 
 
-def test_study_load_frame_follows_the_geocentre_option(monkeypatch):
-    """studies/GNSS_GRACE: NTAL and NTOL are subtracted in the frame that leaves no geocentre motion behind"""
-    import importlib, sys
-    from pathlib import Path
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'studies' / 'GNSS_GRACE'))
-    monkeypatch.delenv('GNSS_GRACE_LOAD_FRAME', raising=False)
-    for m in ('config', 'run'):
-        sys.modules.pop(m, None)
-    run = importlib.import_module('run')
-    want = {'grace': {'NTAL': 'cm', 'NTOL': 'cf'}, 'ngl': 'cf', False: 'cm'}
-    for option, frame in want.items():
-        monkeypatch.setitem(run.C, 'cm_to_cf', option)
-        assert run.load_frame() == frame
-    monkeypatch.setitem(run.C, 'load_frame', 'cf')                       # an explicit choice wins
-    assert run.load_frame() == 'cf'
-    for m in ('config', 'run'):
-        sys.modules.pop(m, None)
+def test_itrf2020_translation_and_the_default_conversion_to_cf():
+    """the ITRF2020 table gives the values of NGL's CM:CF files, and cm_to_cf removes exactly this translation"""
+    from src.earth.geocentre import itrf2020_translation
+    from src.observations.grace import cm_to_cf, unit_vectors
+    from src.preprocessing import GNSSDataset
+    from src.preprocessing.series import epoch_to_decyear
+    # cos and sin coefficients [mm] fitted to NGL's CM:CF files of 16 stations (residual 0.0001 mm)
+    c = np.array([[-0.6739, -1.0290, -0.1446, 0.4682], [-3.0974, 1.5864, 0.2199, 0.0060], [-2.0994, -1.7917, 1.0258, 0.6033]])
+    t = 2010 + np.arange(0, 3, 0.05)
+    H = np.c_[np.cos(2 * np.pi * t), np.sin(2 * np.pi * t), np.cos(4 * np.pi * t), np.sin(4 * np.pi * t)]
+    np.testing.assert_allclose(1e3 * itrf2020_translation(t), H @ c.T, atol=0.01)
+    lat, lon = np.array([45.0, 30.0]), np.array([-120.0, -95.0])
+    months = ['%d-%02d' % (y, m) for y in (2015, 2016, 2017) for m in range(1, 13)]
+    tm = np.array([epoch_to_decyear(m) for m in months])
+    T, u = itrf2020_translation(tm, average=1 / 12), unit_vectors(lat, lon)
+    ds = GNSSDataset(['A', 'B'], lat, lon, months, {k: T @ u[k].T for k in 'UNE'},
+                     {k: np.full((36, 2), 1e-3) for k in 'UNE'}, ('U', 'N', 'E'), (months[0], months[-1]))
+    out = cm_to_cf(ds, detrend=False)
+    assert max(np.abs(out.values[k]).max() for k in 'UNE') < 1e-12

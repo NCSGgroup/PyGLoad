@@ -17,8 +17,8 @@ fail the thresholds; net.qc_table() lists them, net.rejected says why the others
 
 Reference frame: NGL series (IGS14/IGS20) are in the centre-of-mass frame (CM), also for seasonal loading (NGL
 README_loadpred), whereas the load Love numbers are usually taken in the centre-of-figure frame (CF;
-LoveNumber.convert(Frame.CF)). Convert the series first: observations.grace.cm_to_cf (geocentre motion of the GRACE
-solution used for comparison) or ngl.load_corrections(..., cmcf_folder=...) (NGL's CM -> CF translation).
+LoveNumber.convert(Frame.CF)). Convert the series first: observations.grace.cm_to_cf subtracts the ITRF2020 seasonal
+translation that the IGS20 series carry (as NGL's CM:CF files; user guide, section 9.5). Subtract load predictions in CF.
 
 Common-mode error: a network-wide common mode also contains regional loading (every station is loaded), so it is not
 removed here. For seasonal loading, estimate one offset per epoch and component in the inversion

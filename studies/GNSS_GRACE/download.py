@@ -44,10 +44,3 @@ if __name__ == '__main__':
               % (sum(v == 'ok' for v in status.values()), sum(v == 'present' for v in status.values()), len(failed)))
         for k, v in list(failed.items())[:10]:
             print('  %s: %s' % (k, v))
-    if CONFIG.get('cm_to_cf') == 'ngl':
-        status = ngl.download_cmcf(sites, out / 'loadpred_cmcf')
-        failed = {k: v for k, v in status.items() if v not in ('ok', 'present')}
-        print('CM/CF translations: downloaded %d, already present %d, failed %d'
-              % (sum(v == 'ok' for v in status.values()), sum(v == 'present' for v in status.values()), len(failed)))
-        for k, v in list(failed.items())[:10]:
-            print('  %s: %s' % (k, v))

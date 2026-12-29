@@ -40,19 +40,6 @@ def reference_ring():
                                      C['start'], C['end'], C['min_years'])
 
 
-def load_frame():
-    """
-    Frame in which NTAL and NTOL are subtracted: C['load_frame'], or if None the one that leaves no geocentre motion
-    behind. A prediction in CM removes the geocentre motion its own load causes; cm_to_cf removes the rest:
-        'grace'  the mascons hold land water and ocean, not the atmosphere over land  -> NTAL in CM, NTOL in CF
-        'ngl'    the translation holds the total geocentre motion                     -> both in CF
-        False    no conversion follows                                               -> both in CM
-    """
-    if C.get('load_frame'):
-        return C['load_frame']
-    return {'grace': {'NTAL': 'cm', 'NTOL': 'cf'}, 'ngl': 'cf'}.get(C.get('cm_to_cf'), 'cm')
-
-
 def preprocess(out):
     src = FileTool.get_input_dir('gnss/NGL')
     files = sorted((src / 'tenv3').glob('*.tenv3'))
@@ -75,20 +62,21 @@ def preprocess(out):
     frame = C.get('cm_to_cf')
     if frame not in (False, None, 'grace', 'ngl'):
         raise ValueError("cm_to_cf must be 'grace', 'ngl' or False")
-    if C.get('load_models') or frame == 'ngl':
-        corrections = ngl.load_corrections(src / 'loadpred', net.names(), C.get('load_models') or (),
-                                           cmcf_folder=src / 'loadpred_cmcf' if frame == 'ngl' else None,
-                                           frame=load_frame())
-        parts = list(C.get('load_models') or ()) + (['CM->CF (NGL)'] if frame == 'ngl' else [])
+    if C.get('load_models'):
+        corrections = ngl.load_corrections(src / 'loadpred', net.names(), C['load_models'],
+                                           frame=C.get('load_frame', 'cf'))
         print('corrections (%s; load predictions %s) for %d of %d stations'
-              % ('+'.join(parts), load_frame(), len(corrections), len(net.names())))
+              % ('+'.join(C['load_models']), C.get('load_frame', 'cf'), len(corrections), len(net.names())))
     net.clean(steps=steps, period=(decyear(C['start']), decyear(C['end']) + 1 / 12), min_years=C['min_years'],
               corrections=corrections)
     net.daily() if C.get('step') == 'day' else net.monthly()
     if C['spatial_filter_km']:
         net.spatial_filter(radius_km=C['spatial_filter_km'])
     ds = net.to_dataset(components=C['components'], reference=C.get('gnss_reference', C['reference']))
-    if frame == 'grace':
+    if frame == 'ngl':
+        ds = cm_to_cf(ds)
+        print('CM -> CF with the ITRF2020 seasonal translation (as in the CM:CF files of NGL)')
+    elif frame == 'grace':
         # geocentre motion of the same GRACE solution as the comparison (degree 1 only: no regional signal)
         lln = pgl.LoveNumber().config(lmax=C['lmax'], method=pgl.LLN_Data.Wang).get_Love_number()
         g = Mascon.read(FileTool.get_input_dir(C['grace_file'])).anomalies(C['reference'])

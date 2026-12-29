@@ -33,16 +33,19 @@ OVERRIDES = {
 }
 _region = os.environ.get('GNSS_GRACE_REGION', 'PNW')
 _components = os.environ.get('GNSS_GRACE_COMPONENTS', 'U')         # 'U' or 'UNE'
-# frame of the NTAL/NTOL predictions. Default (not set): the one consistent with cm_to_cf below (run.load_frame).
-# To test another one: 'cf', 'cm' or 'mixed' (NTAL in CM, NTOL in CF); the output then goes to <name>_lp<frame>
-_load_frame = os.environ.get('GNSS_GRACE_LOAD_FRAME', '')
+# for tests; other values than the defaults add _cm<option> or _lp<frame> to the name of the output:
+#   conversion of the series from CM to CF: 'ngl' (default), 'grace' or 'none' (see cm_to_cf below)
+_cm_to_cf = os.environ.get('GNSS_GRACE_CM_TO_CF', 'ngl')
+#   frame of the NTAL/NTOL predictions: 'cf' (default), 'cm' or 'mixed' (NTAL in CM, NTOL in CF)
+_load_frame = os.environ.get('GNSS_GRACE_LOAD_FRAME', 'cf')
 _step = os.environ.get('GNSS_GRACE_STEP', OVERRIDES.get(_region, {}).get('step', 'month'))   # 'month' or 'day'
 if _region not in REGIONS:
     raise ValueError('GNSS_GRACE_REGION=%s; known regions: %s' % (_region, ', '.join(REGIONS)))
 
 CONFIG = dict(
     name=_region + ('' if _components == 'U' else '_' + _components) + ('' if _step == 'month' else '_daily')
-         + ('_lp' + _load_frame if _load_frame else ''),
+         + ('' if _cm_to_cf == 'ngl' else '_cm' + _cm_to_cf)
+         + ('' if _load_frame == 'cf' else '_lp' + _load_frame),
                                                 # output folder, e.g. PNW, PNW_UNE, PNW_daily
     box=REGIONS[_region],
     start='2006-01', end='2022-12',             # period
@@ -77,15 +80,15 @@ CONFIG = dict(
     nonnegative=False,                          # anomalies can be negative
     load_models=('NTAL', 'NTOL'),               # NGL/ESMGFZ load predictions removed from the series (atmosphere,
                                                 # non-tidal ocean); () keeps them. Needs download.py's loadpred/ files
-    load_frame={'': None, 'cf': 'cf', 'cm': 'cm', 'mixed': {'NTAL': 'cm', 'NTOL': 'cf'}}[_load_frame],
-                                                # frame of the load predictions. None: consistent with cm_to_cf. With
-                                                # 'grace' NTAL in CM and NTOL in CF, because the geocentre motion of the
-                                                # mascons holds the land water and the ocean but not the atmosphere
-                                                # over land; with 'ngl' both in CF, because NGL's translation is total
-    cm_to_cf='grace',                           # series in CM, Love numbers in CF: 'grace' converts with the geocentre
-                                                # motion of the global grace_file (consistent with the comparison),
-                                                # 'ngl' with NGL's translation (needs download.py's loadpred_cmcf/
-                                                # files; Altamimi et al. 2023), False keeps CM
+    load_frame={'cf': 'cf', 'cm': 'cm', 'mixed': {'NTAL': 'cm', 'NTOL': 'cf'}}[_load_frame],
+                                                # frame of the load predictions: 'cf', because the IGS20 series hold no
+                                                # day-to-day geocentre motion (user guide, section 9.5)
+    cm_to_cf={'ngl': 'ngl', 'grace': 'grace', 'none': False}[_cm_to_cf],
+                                                # NGL's IGS20 series are in CM, the Love numbers in CF. 'ngl': subtract
+                                                # the ITRF2020 seasonal translation that the series carry, as in NGL's
+                                                # CM:CF files (Altamimi et al., 2023; computed, no files needed).
+                                                # 'grace': the seasonal geocentre motion of the global grace_file.
+                                                # False: keep CM
     spatial_filter_km=500,                      # neighbour test radius (Schumacher et al., 2018)
     grace_file='mascon/CSR_GRACE_GRACE-FO_RL0603_Mascons_all-corrections.nc',   # under <data root>/input/
 )

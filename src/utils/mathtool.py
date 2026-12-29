@@ -196,7 +196,6 @@ class MathTool:
             lmax = int(np.sqrt(length_cs1d) - 1)
             shape2d = (lmax + 1, lmax + 1)
 
-            # clm, slm = np.zeros(shape2d), np.zeros(shape2d)
             # float64: float32 here silently reduced every SHC.get_cs2d() result to ~7 significant digits
             clm, slm = np.full(shape2d, fill, dtype=float), np.full(shape2d, fill, dtype=float)
 
@@ -526,7 +525,6 @@ class MathTool:
             y = D @ y
 
         AT = A.T
-        # ATA_I = np.linalg.inv(np.dot(AT, A))
         ATA_I = np.linalg.pinv(np.dot(AT, A))
         A_ginv = np.dot(ATA_I, AT)
         A_ginv_A_ginv_T = np.dot(A_ginv, A_ginv.T)
@@ -628,29 +626,3 @@ class MathTool:
             rss[:, i] = rss_this_degree
 
         return rss
-
-
-if __name__ == '__main__':
-    def a(nn, mm):
-        return np.sqrt((2 * nn + 1) * (2 * nn - 1) / ((nn - mm) * (nn + mm)))
-
-
-    lat, lon = MathTool.get_global_lat_lon_range(1)
-    lmax = 60
-    p = MathTool.get_Legendre(lat, lmax, option=1)
-    pd = MathTool.get_Legendre_derivative(lat, lmax, option=1)
-
-    i, l, m = 10, 26, 26
-
-    plm = p[i, l, m]
-    pdlm = pd[i, l, m]
-    theta = np.radians(90 - lat[i])
-
-    p1 = pdlm
-    if m < l:
-        p2 = l * plm / np.tan(theta) - (2 * l + 1) * p[i, l - 1, m] / (np.sin(theta) * a(l, m))  # m < n
-    else:
-        p2 = l * plm / np.tan(theta)  # m = n
-
-    print(p1, p2)
-    pass

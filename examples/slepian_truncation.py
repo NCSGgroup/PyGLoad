@@ -3,7 +3,6 @@ Slepian basis demo (Sect. 8 of Yang et al., 2025): concentration spectrum (cf. F
 (approximation) error of the Slepian forward model against spherical harmonics (cf. Fig. 14), for a regional mask
 produced by src.mesh.shape_mask.basinMask. Run from any folder:  python examples/slepian_truncation.py
 """
-import os
 import sys
 from pathlib import Path
 

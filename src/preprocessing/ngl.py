@@ -26,11 +26,16 @@ import numpy as np
 BASE = 'https://geodesy.unr.edu'
 HOLDINGS_URL = BASE + '/NGLStationPages/DataHoldings.txt'
 STEPS_URL = BASE + '/NGLStationPages/steps.txt'
-LOAD_URL = BASE + '/gps_timeseries/tenv3_loadpredictions/{site}.tenv3'
+LOAD_URL = BASE + '/gps_timeseries/tenv3_loadpredictions/{site}.tenv3'      # old layout, withdrawn by NGL in 2026
 # CM -> CF translation per station (Altamimi et al. 2023 geocentre motion): NGL series are in CM (IGS20); subtracting
 # these values places them in CF, the frame of PyGLoad's Love numbers for regional loading (README_loadpred.txt).
 # File: lowercase station id, no extension; rows: station YYMMMDD decimal_year east north up [m]
 CMCF_URL = BASE + '/gps_timeseries/loadpredictions/cmcf/{site_lower}'
+# load predictions, one file per model and frame since 2026 (the combined tenv3_loadpredictions/SITE.tenv3 files were
+# withdrawn): loadpredictions/<model>.<frame>/<site lowercase>, rows as in the cmcf files (east north up [m]).
+# Both frames are fetched; load_corrections uses 'cf' by default (the frame of the old files), 'cm' or one frame per model
+# on request.
+LOADPRED_URL = BASE + '/gps_timeseries/loadpredictions/{model}.{frame}/{site_lower}'
 # load predictions appended to the .tenv3 columns: east, north, up [m] of each model, ESMGFZ (atmosphere NTAL, non-tidal
 # ocean NTOL, hydrology LSDM HYDL), GRACE mascons MASC and others; the columns are read from the header line
 # (__ee_ntal __nn_ntal __uu_ntal ...); these positions are the default when a file has no header
@@ -170,6 +175,27 @@ def read_load_predictions(path, models=('NTAL', 'NTOL')):
     return t[order], {c: v[order] for c, v in out.items()}
 
 
+def read_enu(path):
+    """
+    One NGL per-station prediction file of the loadpredictions/ tree (cmcf, ntal.cm, ntol.cm, ...): rows
+    'site YYMMMDD decimal_year east north up' [m] after a header line. :return: (t, {'U', 'N', 'E'}) [decimal year, m]
+    """
+    rows = []
+    with open(path) as f:
+        for line in f:
+            p = line.split()
+            if len(p) == 6:
+                try:
+                    rows.append([float(v) for v in p[2:6]])
+                except ValueError:
+                    continue
+    if not rows:
+        raise ValueError('no prediction rows in %s' % path)
+    a = np.array(rows)
+    a = a[np.argsort(a[:, 0])]
+    return a[:, 0], {'E': a[:, 1], 'N': a[:, 2], 'U': a[:, 3]}
+
+
 def read_cmcf(path):
     """CM -> CF translation of one station (NGL cmcf file): (t, {'U', 'N', 'E'}) [decimal year, m], to be subtracted"""
     rows = []
@@ -188,24 +214,52 @@ def read_cmcf(path):
     return a[:, 0], {'E': a[:, 1], 'N': a[:, 2], 'U': a[:, 3]}
 
 
-def load_corrections(folder, sites=None, models=('NTAL', 'NTOL'), cmcf_folder=None):
+def load_frames(frame, models):
+    """{model: 'cm' | 'cf'} from one frame for all models ('cm', 'cf') or a dict {model: frame}"""
+    frames = {m.upper(): (frame.get(m.upper(), frame.get(m.lower())) if isinstance(frame, dict) else frame)
+              for m in models}
+    bad = {m: f for m, f in frames.items() if f not in ('cm', 'cf')}
+    if bad:
+        raise ValueError("load prediction frames must be 'cm' or 'cf': %s" % bad)
+    return frames
+
+
+def load_corrections(folder, sites=None, models=('NTAL', 'NTOL'), cmcf_folder=None, frame='cf'):
     """
     {site: (t, {'U', 'N', 'E'})} to subtract from the series (GNSSNetwork.clean(corrections=...)): the load predictions
-    of the chosen models (SITE.tenv3 in folder; none if models is empty) plus, with cmcf_folder, the CM -> CF
-    translation (lowercase site files). A station is included when every requested part is available for it.
+    of the chosen models plus, with cmcf_folder, the CM -> CF translation (lowercase site files). A station is included
+    when every requested part is available for it. Load predictions are read from folder/<model>.<frame>/<site
+    lowercase> (NGL's current layout, download_load_predictions); none if models is empty.
+    frame: 'cf' (default, the frame of the old files), 'cm' or {model: frame}. The predictions in CM contain the geocentre motion that the load itself causes;
+    subtract them in CM only if the later CM -> CF conversion leaves that load's degree 1 out (NGL's cmcf translation
+    is the total geocentre motion, so use 'cf' with it). The combined files of NGL's old layout (folder/SITE.tenv3)
+    hold the CF predictions (old columns against .cf: <= 0.3 mm RMS at 1LSU) and are used only when all frames are 'cf'.
     """
+    frames = load_frames(frame, models)
+    legacy = all(f == 'cf' for f in frames.values())
     folder = Path(folder)
     if sites is None:
-        sites = sorted(f.stem for f in folder.glob('*.tenv3')) if models else \
-            sorted(f.name.upper() for f in Path(cmcf_folder).iterdir() if '.' not in f.name)
+        if models:
+            names = {f.stem for f in folder.glob('*.tenv3')} if legacy else set()
+            sub = folder / ('%s.%s' % (models[0].lower(), frames[models[0].upper()]))
+            if sub.is_dir():
+                names |= {f.name.upper() for f in sub.iterdir() if '.' not in f.name}
+            sites = sorted(names)
+        else:
+            sites = sorted(f.name.upper() for f in Path(cmcf_folder).iterdir() if '.' not in f.name)
     out = {}
     for s in sites:
         parts = []
         if models:
             f = folder / ('%s.tenv3' % s)
-            if not f.exists():
-                continue
-            parts.append(read_load_predictions(f, models))
+            if legacy and f.exists():
+                parts.append(read_load_predictions(f, models))
+            else:
+                files = [folder / ('%s.%s' % (m.lower(), frames[m.upper()])) / s.lower() for m in models]
+                if not all(g.exists() for g in files):
+                    continue
+                for g in files:
+                    parts.append(read_enu(g))
         if cmcf_folder is not None:
             f = Path(cmcf_folder) / s.lower()
             if not f.exists():
@@ -242,22 +296,41 @@ def download_cmcf(sites, out_dir, overwrite=False, pause=0.2):
     return status
 
 
-def download_load_predictions(sites, out_dir, overwrite=False, pause=0.2):
-    """tenv3 files with load predictions (atmosphere, ocean, hydrology, ...) of the stations, as out_dir/SITE.tenv3"""
+def download_load_predictions(sites, out_dir, models=('NTAL', 'NTOL'), frames=('cm', 'cf'), overwrite=False, pause=0.2):
+    """
+    Load predictions of the stations in NGL's current layout, one file per model and frame: out_dir/<model>.<frame>/
+    <site lowercase> (e.g. loadpred/ntal.cm/p059); by default both frames, so that load_corrections can use either.
+    :return: {site: 'ok' | 'present' | error}
+    """
     out_dir = Path(out_dir)
+    frames = (frames,) if isinstance(frames, str) else tuple(frames)
     status = {}
     for site in sites:
-        path = out_dir / ('%s.tenv3' % site)
-        if path.exists() and not overwrite:
-            status[site] = 'present'
-            continue
-        try:
-            _fetch(LOAD_URL.format(site=site), path, check=_is_tenv3)
-            status[site] = 'ok'
-        except Exception as e:
-            status[site] = str(e)
-        time.sleep(pause)
+        result = 'present'
+        for m in models:
+            for frame in frames:
+                sub = out_dir / ('%s.%s' % (m.lower(), frame))
+                sub.mkdir(parents=True, exist_ok=True)
+                path = sub / site.lower()
+                if path.exists() and not overwrite:
+                    continue
+                try:
+                    _fetch(LOADPRED_URL.format(model=m.lower(), frame=frame, site_lower=site.lower()), path,
+                           check=lambda data, m=m: _is_model(data, m))
+                    result = 'ok'
+                except Exception as e:
+                    result = '%s.%s: %s' % (m, frame, e)
+                    break
+                time.sleep(pause)
+            if result not in ('ok', 'present'):
+                break
+        status[site] = result
     return status
+
+
+def _is_model(data, model):
+    head = data[:300].decode('ascii', 'replace').split()
+    return len(head) > 4 and head[3].lower() == model.lower()
 
 
 def download_catalogue(out_dir):

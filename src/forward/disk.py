@@ -1,5 +1,5 @@
 import numpy as np
-from src.earth.love_numbers import LoveNumber, LLN_Data, LLN_variable, Frame
+from src.earth.love_numbers import LoveNumber
 from src.basis.green.disk_load import DiskLoad, DiskLoad_constrain
 from src.utils.enums import Displacement
 from src.utils.geomath import GeoMathKit
@@ -133,20 +133,3 @@ def Mass(r, thickness):
     M2 = np.pi * r ** 2 * EarthConstant.rhow * thickness / (1e12)
 
     return M1, M2
-
-
-def demo1():
-    a, b = grid2radius(lat_center=np.array([80]), grid_size=0.05)
-    print(a)
-    print(b)
-
-    a, b = grid2radius_type2(lat_center=np.array([89]), grid_size=2)
-    print(a)
-    print(b)
-    #
-    print(Mass(r=b, thickness=0.068))
-    pass
-
-
-if __name__ == '__main__':
-    demo1()

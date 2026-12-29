@@ -1,5 +1,5 @@
 import numpy as np
-from src.earth.love_numbers import LoveNumber, LLN_Data, LLN_variable, Frame
+from src.earth.love_numbers import LoveNumber, LLN_Data  # LLN_Data: re-exported for examples/forward_point_mass.py
 from src.basis.green.point_load import LGF_truncation
 from src.utils.enums import Displacement
 from src.utils.geomath import GeoMathKit
@@ -15,7 +15,6 @@ class GFA_displacement:
 
     def __init__(self, lln: LoveNumber, verbose=False):
         self._grids = None
-        # self._PL = LGF(lln=lln)
         self._PL = LGF_truncation(lln=lln)
         self._lln = lln
         self._verbose = verbose

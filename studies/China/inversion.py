@@ -23,7 +23,6 @@ Inversion
 Run from any folder:  python studies/China/inversion.py [gcv|wgcv|lcurve]   (about 2 min on 2 cores)
 Results: <data root>/output/inversion_China/<alpha method>/results.npz and summary.csv
 """
-import os
 import sys
 import time
 import warnings

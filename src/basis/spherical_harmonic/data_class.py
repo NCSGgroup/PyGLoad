@@ -1,10 +1,5 @@
 import copy
-import datetime
-import pathlib
-import warnings
 
-import h5py
-import netCDF4
 import numpy as np
 
 from src.utils.mathtool import MathTool
@@ -205,7 +200,3 @@ class GRID(CoreGRID):
         shc.convert_type(from_type=from_type, to_type=to_type)
 
         return shc
-
-
-if __name__ == '__main__':
-    pass

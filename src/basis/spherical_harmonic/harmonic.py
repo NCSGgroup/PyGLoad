@@ -36,14 +36,6 @@ class Harmonic:
         # Associative Legendre polynomials, indexes stand for (co-lat[rad], degree l, order m)
         # 3-d array [theta, l, m] shape: (nlat * (lmax + 1) * (lmax + 1))
 
-        # self.si = np.sin(self.lat) * np.pi / (2 * self.lmax + 1)
-
-        # get Neumann weights
-        # x_mat = np.array([np.cos(self.lat) ** i for i in range(self.nlat)])
-        # r_vec = np.ones(self.nlat) * 2 / np.arange(1, self.nlat + 1, 1)
-        # r_vec[np.arange(1, self.nlat + 1, 2)] = 0
-        # self.wi = np.linalg.pinv(x_mat) @ r_vec
-
         m = np.arange(self.lmax + 1)
         self.g = m[:, None] @ self.lon[None, :]
 
@@ -157,19 +149,6 @@ class Harmonic:
         elif special_type is None:
             cqlm = np.einsum('pim,ilm,i->plm', am, self.pilm, np.sin(self.lat), optimize='greedy') * self.factor2
             sqlm = np.einsum('pim,ilm,i->plm', bm, self.pilm, np.sin(self.lat), optimize='greedy') * self.factor2
-
-            # cqlm = np.einsum('pim,ilm,i->plm', am, self.pilm, self.wi, optimize='greedy') * self.factor3
-            # sqlm = np.einsum('pim,ilm,i->plm', bm, self.pilm, self.wi, optimize='greedy') * self.factor3
-
-            # cqlm[:, :, 0] = (np.einsum('pim,ilm->plm', am * self.wi[:, None], self.pilm,
-            #                               optimize='greedy') * self.factor3)[:, :, 0]
-            # sqlm[:, :, 0] = (np.einsum('pim,ilm->plm', bm * self.wi[:, None], self.pilm,
-            #                            optimize='greedy') * self.factor3)[:, :, 0]
-
-            # cqlm = np.einsum('pim,ilm->plm', am * self.wi[:, None], self.pilm,
-            #                  optimize='greedy') * self.factor3
-            # sqlm = np.einsum('pim,ilm->plm', bm * self.wi[:, None], self.pilm,
-            #                  optimize='greedy') * self.factor3
 
         elif special_type == PhysicalDimensions.HorizontalDisplacementNorth:
             """do NOT use this code!"""

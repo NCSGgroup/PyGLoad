@@ -1,4 +1,3 @@
-import os
 import sys
 from pathlib import Path
 
@@ -11,13 +10,9 @@ OUTPUT = str(FileTool.get_output_dir()) + '/'   # <data root>/output/
 TEMP = str(FileTool.get_temp_dir()) + '/'   # <data root>/temp/
 
 
-import pygmt
 import numpy as np
 
-from src.utils.enums import Displacement
-from src.earth.love_numbers import LoveNumber, LLN_Data, LLN_variable, Frame
-from src.basis.green.disk_load import DiskLoad, EarthConstant
-from src.forward.disk import GFA_displacement, grid2radius, GFA_regular_grid
+from src.earth.love_numbers import LoveNumber, LLN_Data
 import netCDF4 as nc
 from pathlib import Path
 from src.utils.geomath import GeoMathKit

@@ -58,7 +58,8 @@ class Mascon:
             # contiguous ranges are read as slices; otherwise orthogonal index arrays
             def sel(i):
                 return slice(i[0], i[-1] + 1) if np.all(np.diff(i) == 1) else i
-            data = np.asarray(v[:, sel(ilat), sel(ilon)], dtype=np.float32) * np.float32(units_to_m)
+            data = np.ma.filled(np.ma.asarray(v[:, sel(ilat), sel(ilon)]).astype(np.float32), np.nan) * \
+                np.float32(units_to_m)
         lat, lon = lat[ilat], lon[ilon]
         order = np.argsort(lon)
         lon, data = lon[order], data[:, :, order]
@@ -68,6 +69,26 @@ class Mascon:
         months = sorted(set(keys))
         ewh = np.stack([data[keys == m].mean(axis=0) for m in months]).astype(float)
         return cls(months, lat, lon, ewh)
+
+    @classmethod
+    def read_model(cls, paths, variable='tws_mean', units_to_m=None, box=None, fill=0.0):
+        """
+        A gridded model field (e.g. WaterGAP or LISFLOOD TWS) in the layout of a mascon solution, so that it can replace
+        GRACE wherever a Mascon is used (e.g. a GRACE-independent far field, remove_far_field). Several files (one per
+        year, any order) are joined in time; daily data are averaged to calendar months; cells without data (ocean)
+        get `fill`. Model storages are usually per unit LAND area: use them with land=True in far_field.
+        :param paths: a NetCDF file, a glob pattern or a list of files (time, lat, lon)
+        """
+        import glob
+        if isinstance(paths, (str, bytes)) or hasattr(paths, '__fspath__'):
+            paths = sorted(glob.glob(str(paths))) or [paths]
+        parts = [cls.read(p, variable, units_to_m, box) for p in paths]
+        months = sorted({m for q in parts for m in q.months})
+        idx = {m: i for i, m in enumerate(months)}
+        ewh = np.full((len(months),) + parts[0].ewh.shape[1:], np.nan)
+        for q in parts:
+            ewh[[idx[m] for m in q.months]] = q.ewh
+        return cls(months, parts[0].lat, parts[0].lon, np.where(np.isfinite(ewh), ewh, fill))
 
     def anomalies(self, reference):
         """relative to the mean over the months of the reference period ('YYYY-MM', 'YYYY-MM'), inclusive"""
@@ -93,34 +114,93 @@ class Mascon:
         return self.sample(la2[m], lo2[m]) @ w / w.sum()
 
 
-def far_field(mascon, lat, lon, lln, exclude, component='U', resolution=0.5, months=None):
+def _block_means(lat, lon, ewh, k):
+    """means over k x k blocks of a regular grid: block-centre lat, lon and (n_month, nlat/k, nlon/k)"""
+    nla, nlo = (lat.size // k) * k, (lon.size // k) * k
+    la = lat[:nla].reshape(-1, k).mean(1)
+    lo = lon[:nlo].reshape(-1, k).mean(1)
+    E = ewh[:, :nla, :nlo].reshape(ewh.shape[0], la.size, k, lo.size, k).mean((2, 4))
+    return la, lo, E
+
+
+def _land_weights(land, la, lo, resolution):
+    """land fraction of the cells (nlat, nlon) from the land argument of far_field (None: all ones)"""
+    if land is None or land is False:
+        return np.ones((la.size, lo.size))
+    if land is True:
+        from src.mesh.land import land_fraction
+        return land_fraction(la, lo, resolution)
+    return np.asarray(land(la, lo, resolution), dtype=float)
+
+
+def far_field(mascon, lat, lon, lln, exclude, component='U', resolution=0.5, months=None, land=None, near=None,
+              coarse=2.0):
     """
     Displacement at stations caused by the load OUTSIDE a region, predicted from a mascon solution: to be subtracted
     from GNSS series before a regional inversion (as Shen et al. 2020; Argus et al. 2022). Without it, water outside
     the inverted cells (no stations there to separate it) is absorbed by the cells and inflates the result.
-    :param mascon: Mascon (anomalies), read over a box well beyond the region (e.g. 10-15 degrees)
-    :param exclude: (lat_min, lat_max, lon_min, lon_max) covered by the inversion cells: load there is NOT predicted
+    :param mascon: Mascon (anomalies): global, or read over a box well beyond the region
+    :param exclude: (lat_min, lat_max, lon_min, lon_max) covered by the inversion cells: load there is NOT predicted;
+                    None: the whole load is predicted (e.g. to compare GNSS stations with GRACE)
     :param component: 'U', 'N' or 'E'
     :param resolution: cells used for the prediction [deg] (multiple of the mascon grid; 0.5 for 0.25-degree CSR)
+    :param land: which part of the mascon load is predicted. None: all of it, land and ocean. True: land only, each
+                 cell weighted by its land fraction (src.mesh.land, needs <data root>/input/land_mask); or a function
+                 (lat, lon, resolution) -> fraction (nlat, nlon). Use land only when the ocean load is already removed
+                 from the GNSS series, e.g. with the NTOL (and NTAL) predictions: CSR, JPL and GSFC mascons restore the
+                 de-aliasing product GAD over the ocean, so their ocean mascons are the non-tidal ocean (and
+                 atmospheric) bottom pressure, and predicting them again removes the ocean loading twice.
+    :param near: None: every cell of the mascon grid at `resolution`. Otherwise cells at `resolution` within `near`
+                 degrees of the exclude box (without one: of the stations) and cells of `coarse` degrees beyond it, so that a global mascon grid
+                 (the whole far field, not only the load within a few hundred kilometres) costs little
+    :param coarse: cell size beyond `near` [deg], a multiple of `resolution`
     :return: months, (n_month, N) displacement [m]
     """
     from src.basis.green.gf_basis import GreenFunctionBasis
     from src.utils.enums import Displacement
-    k = int(round(resolution / abs(mascon.lat[1] - mascon.lat[0])))
-    nla, nlo = (mascon.lat.size // k) * k, (mascon.lon.size // k) * k
-    la = mascon.lat[:nla].reshape(-1, k).mean(1)
-    lo = mascon.lon[:nlo].reshape(-1, k).mean(1)
-    E = mascon.ewh[:, :nla, :nlo].reshape(len(mascon.months), la.size, k, lo.size, k).mean((2, 4))
-    lo2, la2 = np.meshgrid(lo, la)
-    out = ~((la2 > exclude[0]) & (la2 < exclude[1]) & (lo2 > exclude[2]) & (lo2 < exclude[3]))
-    cells = GreenFunctionBasis.from_grid(la, lo, resolution, mask=out, kernel='disk')
     obs = {'U': Displacement.Vertical, 'N': Displacement.North, 'E': Displacement.East}[component]
-    A = cells.design_matrix(np.asarray(lat), np.asarray(lon), lln, obs)
-    pred = E[:, out] @ A.T
+    lat, lon = np.asarray(lat, dtype=float), np.asarray(lon, dtype=float)
+    k = int(round(resolution / abs(mascon.lat[1] - mascon.lat[0])))
+    la, lo, E = _block_means(mascon.lat, mascon.lon, mascon.ewh, k)
+    lo2, la2 = np.meshgrid(lo, la)
+    w = _land_weights(land, la, lo, resolution)
+    if exclude is None:
+        use = w > 0
+        exclude = (lat.min(), lat.max(), lon.min(), lon.max())       # only for `near`
+    else:
+        use = ~((la2 > exclude[0]) & (la2 < exclude[1]) & (lo2 > exclude[2]) & (lo2 < exclude[3])) & (w > 0)
+    pred = 0.
+    if near is not None:
+        m = int(round(coarse / resolution))
+        if m < 1 or abs(m * resolution - coarse) > 1e-9:
+            raise ValueError('coarse (%g) must be a multiple of resolution (%g)' % (coarse, resolution))
+        cla, clo, cE = _block_means(la, lo, E * w, m)          # coarse blocks of the land-weighted fine cells
+        _, _, cw = _block_means(la, lo, w[None], m)            # land fraction of the blocks
+        clo2, cla2 = np.meshgrid(clo, cla)
+        h = coarse / 2
+        # a coarse block is "near" (resolved by the fine cells) if it overlaps the box widened by `near`
+        dlon = lambda a, b: (a - b + 180) % 360 - 180
+        close = (cla2 + h > exclude[0] - near) & (cla2 - h < exclude[1] + near) & \
+                (dlon(clo2 + h, exclude[2] - near) > 0) & (dlon(clo2 - h, exclude[3] + near) < 0)
+        far = ~close & (cw[0] > 0)
+        if far.any():
+            # one disk per block carrying the block's (land) mass: in the far field as good as its fine cells
+            cells = GreenFunctionBasis.from_grid(cla, clo, coarse, mask=far, kernel='disk')
+            pred = cE[:, far] @ cells.design_matrix(lat, lon, lln, obs).T
+        # fine cells only inside the near blocks
+        nf_la, nf_lo = (la.size // m) * m, (lo.size // m) * m
+        near_fine = np.zeros(la2.shape, bool)
+        near_fine[:nf_la, :nf_lo] = np.repeat(np.repeat(close, m, 0), m, 1)
+        near_fine[nf_la:, :] = True                             # remainder rows/columns (not in a block): fine
+        near_fine[:, nf_lo:] = True
+        use &= near_fine
+    cells = GreenFunctionBasis.from_grid(la, lo, resolution, mask=use, kernel='disk')
+    A = cells.design_matrix(lat, lon, lln, obs)
+    pred = pred + (E[:, use] * w[use]) @ A.T
     if months is None:
         return list(mascon.months), pred
-    idx = {m: i for i, m in enumerate(mascon.months)}
-    return list(months), np.array([pred[idx[m]] if m in idx else np.full(pred.shape[1], np.nan) for m in months])
+    idx = {mm: i for i, mm in enumerate(mascon.months)}
+    return list(months), np.array([pred[idx[mm]] if mm in idx else np.full(pred.shape[1], np.nan) for mm in months])
 
 
 def _harmonics(x):
@@ -235,7 +315,8 @@ def cm_to_cf(dataset, mascon, lln, detrend=True, resolution=2.0, seasonal=True):
     return out
 
 
-def remove_far_field(dataset, mascon, lln, exclude, resolution=0.5, smooth=1, detrend=True):
+def remove_far_field(dataset, mascon, lln, exclude, resolution=0.5, smooth=1, detrend=True, land=None, near=None,
+                     coarse=2.0):
     """
     GNSSDataset with the far-field displacement (far_field) subtracted from every component. Months without a mascon
     solution are interpolated from the neighbouring months (gaps up to 3 months); in longer gaps (GRACE/GRACE-FO,
@@ -246,12 +327,15 @@ def remove_far_field(dataset, mascon, lln, exclude, resolution=0.5, smooth=1, de
     :param detrend: remove a linear trend from the prediction over the GNSS months, as preprocessing removed each
                     station's trend (clean(remove='trend+steps')); otherwise GRACE's trend outside the region would be
                     injected into detrended GNSS series. Use False only if the GNSS trends were kept.
+    :param land, near, coarse: see far_field (land=True when the ocean load was removed with NTOL; near with a global
+                               mascon grid for the whole far field)
     """
     import copy
     out = copy.deepcopy(dataset)
     t, tg = _decyear(dataset.months), _decyear(mascon.months)
     for c in dataset.components:
-        _, pred = far_field(mascon, dataset.lat, dataset.lon, lln, exclude, c, resolution)
+        _, pred = far_field(mascon, dataset.lat, dataset.lon, lln, exclude, c, resolution, land=land, near=near,
+                            coarse=coarse)
         if smooth > 1:
             h = smooth // 2
             pred = np.array([pred[max(0, i - h):i + h + 1].mean(axis=0) for i in range(len(pred))])

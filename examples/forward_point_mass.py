@@ -1,4 +1,3 @@
-import os
 import sys
 from pathlib import Path
 
@@ -17,7 +16,6 @@ from src.forward.point_mass import GFA_displacement, LoveNumber, LLN_Data, Grids
     GFA_regular_grid
 import netCDF4 as nc
 from pathlib import Path
-import pygmt
 from src.utils.geomath import GeoMathKit
 from src.utils.constants import EarthConstant
 

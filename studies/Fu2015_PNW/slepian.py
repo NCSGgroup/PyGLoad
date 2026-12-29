@@ -16,7 +16,6 @@ to cells, not to coefficients).
 Run from any folder:  python studies/Fu2015_PNW/slepian.py
 Results: <data root>/output/inversion_PNW_Fu2015/slepian_results.npz, slepian_summary.csv, slepian_real_summary.csv
 """
-import os
 import sys
 import time
 import warnings

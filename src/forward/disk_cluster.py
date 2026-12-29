@@ -1,5 +1,5 @@
 import numpy as np
-from src.earth.love_numbers import LoveNumber, LLN_Data, LLN_variable, Frame
+from src.earth.love_numbers import LoveNumber
 from src.basis.green.disk_load import DiskLoad
 from src.utils.enums import Displacement
 from src.utils.geomath import GeoMathKit
@@ -242,51 +242,3 @@ class GFA_displacement_from_template:
             dis += tl[:, None] * rr
 
         return dis
-
-
-def demo1():
-    lln = LoveNumber().config(lmax=10000, method=LLN_Data.PREM).get_Love_number()
-    cd = cluster_disk(lln=lln)
-
-    res = 2
-    small_radius = 0.1
-    lat, lon = GeoMathKit.global_equal_distance_grid(grid_size=res)
-    lon, lat = np.meshgrid(lon, lat)
-
-    for id in np.arange(int(180 / res)):
-        cd.configure(grid={'lat': lat[id, 0], 'lon': lon[id, 0], 'delta_lat': res, 'delta_lon': res},
-                     small_disk=small_radius)
-        points = {
-            'lat': lat.flatten(),
-            'lon': lon.flatten(),
-        }
-        cd.template(points=points, postfix='%s' % id)
-    pass
-
-
-def demo2():
-    a = np.load(FileTool.get_cache_dir('LGD_template/LGD_0.npy'))
-    b = np.load(FileTool.get_cache_dir('LGD_template/LGD_1.npy'))
-    pass
-
-def demo3():
-    lln = LoveNumber().config(lmax=10000, method=LLN_Data.PREM).get_Love_number()
-    cd = cluster_disk(lln=lln)
-
-    res = 2
-    small_radius = 0.05
-    lat, lon = GeoMathKit.global_equal_distance_grid(grid_size=res)
-    lon, lat = np.meshgrid(lon, lat)
-
-    id = 45
-    cd.configure(grid={'lat': lat[id, 0], 'lon': lon[id, 0], 'delta_lat': res, 'delta_lon': res},
-                 small_disk=small_radius)
-    points = {
-        'lat': lat[id, 0]*np.ones(1000),
-        'lon': lon[id, 0]+np.linspace(start=0.0001, stop=res*5, num=1000),
-    }
-    cd.template(points=points, postfix='fig14_res_0.05')
-
-
-if __name__ == '__main__':
-    demo3()

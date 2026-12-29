@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repository root,
 import src as pgw
 from src.config import FileTool
 from src.preprocessing import GNSSDataset
-from src.observations.grace import Mascon
+from src.observations.grace import Mascon, far_field
 from src.mesh.land import land_fraction
 from src.utils.constants import EarthConstant
 
@@ -57,16 +57,14 @@ def main():
         lines.append(s)
 
     lat_min, lat_max, lon_min, lon_max = C['box']
-    g = Mascon.read(FileTool.get_input_dir(C['grace_file']), box=(lat_min - 11, lat_max + 11, lon_min - 15,
-                                                                   lon_max + 15)).anomalies(C['reference'])
-    la, lo = g.lat.reshape(-1, 2).mean(1), g.lon.reshape(-1, 2).mean(1)
-    E = g.ewh.reshape(len(g.months), la.size, 2, lo.size, 2).mean((2, 4)).reshape(len(g.months), -1)
-    cells_g = pgw.GreenFunctionBasis.from_grid(la, lo, 0.5, kernel='disk')
+    g = Mascon.read(FileTool.get_input_dir(C['grace_file'])).anomalies(C['reference'])
     lln = pgw.LoveNumber().config(lmax=C['lmax'], method=pgw.LLN_Data.Wang).get_Love_number()
     lln.convert(pgw.Frame.CF)
 
-    # 1. station check
-    pred = E @ cells_g.design_matrix(ds.lat, ds.lon, lln, pgw.Displacement.Vertical).T
+    # 1. station check: the whole GRACE load (0.5-degree cells within far_field degrees, 2-degree cells beyond); land
+    # only when NTOL was removed from the series, as in run.py
+    land_only = 'NTOL' in (C.get('load_models') or ())
+    _, pred = far_field(g, ds.lat, ds.lon, lln, None, land=land_only or None, near=C.get('far_field') or 12.0)
     gi = {m: i for i, m in enumerate(g.months)}
     common = [m for m in ds.months if m in gi]
     t = decyear(common)
@@ -101,7 +99,10 @@ def main():
         say('Fu et al. (2015) Fig. 1, uplift 1 Apr -> 1 Oct at %d shared stations: r = %.2f, median %.1f mm here, '
             '%.1f mm digitised (colour bar capped at 12 mm)' % (len(mine), np.corrcoef(mine, theirs)[0, 1],
                                                                  np.median(mine), np.median(theirs)))
-        # water added 1 Oct -> 1 Apr over Washington and Oregon land
+    # water added 1 Oct -> 1 Apr over Washington and Oregon land (only when the inversion covers them)
+    box = C['box']
+    if (stations / 'fu2015_seasonal_uplift_digitized.txt').exists() and box[0] <= 42.0 and box[1] >= 49.0 \
+            and box[2] <= -125.0 and box[3] >= -116.5:
         r, b = C['resolution'], C['buffer']
         lat1 = np.arange(lat_min - b + r / 2, lat_max + b, r)
         lon1 = np.arange(lon_min - b + r / 2, lon_max + b, r)

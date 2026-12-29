@@ -540,7 +540,20 @@ net.save_qc('qc.csv')                                                      # why
 | `spatial_filter(radius_km=500)` | rejects stations moving against their neighbours (e.g. poroelastic) or far from them |
 | `to_dataset(components, reference)` | monthly anomalies over a common reference period (default: the months shared by all stations) |
 
-Frame: NGL series are in IGS14/IGS20; use Love numbers in the CF frame (`LoveNumber.convert(Frame.CF)`).
+Frame: NGL series (IGS14/IGS20) are in the centre-of-mass frame (CM), also for seasonal loading. Use Love numbers in
+the CF frame (`LoveNumber.convert(Frame.CF)`) and convert the series first, either with the seasonal geocentre motion
+of the GRACE solution used for comparison (`observations.grace.cm_to_cf`) or with NGL's own translation
+(`ngl.load_corrections(..., cmcf_folder=...)`, independent of GRACE).
+
+Load-model corrections: `ngl.load_corrections(folder, sites, models=('NTAL', 'NTOL'), frame=...)` returns the NGL/ESMGFZ
+predictions to subtract in `clean(corrections=...)`. `frame` is `'cf'`, `'cm'`, or one frame per model, e.g.
+`{'NTAL': 'cm', 'NTOL': 'cf'}`; default `'cf'`. In `studies/GNSS_GRACE` it is the setting `load_frame` (default `'cf'`), chosen
+with the environment variable `GNSS_GRACE_LOAD_FRAME` = `cf` | `cm` | `mixed` (NTAL in CM, NTOL in CF); runs other than `cf` write to `<name>_lpcm` or
+`<name>_lpmixed`. `download.py` fetches NTAL and NTOL in both frames into `loadpred/<model>.<frame>/<site>` (e.g.
+`loadpred/ntal.cm/p059`); NGL's older combined files `loadpred/SITE.tenv3` hold the CF predictions and are still read when all
+frames are `'cf'`. Keep `'cf'` with `cm_to_cf='grace'` or `'ngl'`: in the example studies it agreed best with LISFLOOD
+(detrended NSE, PNW 0.80 cf / 0.77 mixed / 0.73 cm; CA 0.59 / 0.58 / 0.49). `'cm'` and mixed frames are meant for other
+geocentre models.
 
 ### 9.2 Monthly inversion and comparison with GRACE
 
@@ -557,6 +570,37 @@ stats = compare(res.months, s, g.months, g.regional_series(glat, glon, inside)) 
 The design matrix is computed once; months with the same stations share one decomposition, so a 15-year series
 takes seconds. Any basis works. The whole chain, with settings in one file, is `studies/GNSS_GRACE/`
 (`download.py` once, then `run.py`).
+
+**Formal uncertainty.** `inv.regional_sigma(res, glat, glon, inside)` gives the 1-sigma of the regional mean of each
+epoch: the data noise propagated through the regularised solution and scaled by the a-posteriori unit weight. It
+does not contain the regularisation bias (use checkerboard tests) or errors of the corrections; in the example
+studies it is about 7 mm, far below the 44-59 mm differences from hydrological models, which are therefore dominated
+by systematic errors. `studies/GNSS_GRACE/run.py` writes it to `series.csv` (`gnss_sigma_mm`).
+
+### 9.3 Load outside the inverted region (far field)
+
+Water outside the inverted cells deforms the stations too, and with no stations there to separate it, the inversion
+maps it into the cells (+16 to +19 % regional annual amplitude in the example studies). It is predicted and removed
+before the inversion:
+
+```python
+from src.observations.grace import Mascon, remove_far_field
+g = Mascon.read(path).anomalies(ds.reference)                       # global CSR mascons
+ds = remove_far_field(ds, g, lln, exclude=cells_box, land=True, near=12.0)
+# GRACE-independent: a hydrological model (land storage, mm per land area), e.g. the WaterGAP 2.2e open loop
+w = Mascon.read_model('OL_monthly_*.nc', variable='tws_mean')
+ds = remove_far_field(ds, w.anomalies(('2006-01', '2016-12')), lln, exclude=cells_box, land=True, near=12.0)
+```
+
+| Option | Meaning |
+|---|---|
+| `land=True` | predict the land load only (land fraction from `input/land_mask`). Use it when the non-tidal ocean loading (NTOL) was removed from the series: CSR, JPL and GSFC mascons restore the de-aliasing product over the ocean, so predicting the ocean mascons would remove ocean loading twice. Always use it for model fields. |
+| `near=12.0`, `coarse=2.0` | 0.5-degree cells within `near` degrees of the region and 2-degree cells over the rest of the globe (0.004 mm RMS from 0.5-degree cells everywhere at the PNW stations); `near=None` uses every cell of the grid given |
+| `exclude=None` | predict the whole load (e.g. to compare stations with GRACE) |
+
+Months without data are interpolated (gaps up to 3 months) or, in longer gaps and outside the period of the field,
+taken from a fit of mean, trend, annual and semi-annual terms. In `studies/GNSS_GRACE/config.py`: `far_field`,
+`far_field_global` and `far_field_model`.
 
 ---
 

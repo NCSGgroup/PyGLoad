@@ -64,9 +64,11 @@ def preprocess(out):
         raise ValueError("cm_to_cf must be 'grace', 'ngl' or False")
     if C.get('load_models') or frame == 'ngl':
         corrections = ngl.load_corrections(src / 'loadpred', net.names(), C.get('load_models') or (),
-                                           cmcf_folder=src / 'loadpred_cmcf' if frame == 'ngl' else None)
+                                           cmcf_folder=src / 'loadpred_cmcf' if frame == 'ngl' else None,
+                                           frame=C.get('load_frame', 'cf'))
         parts = list(C.get('load_models') or ()) + (['CM->CF (NGL)'] if frame == 'ngl' else [])
-        print('corrections (%s) for %d of %d stations' % ('+'.join(parts), len(corrections), len(net.names())))
+        print('corrections (%s; load predictions %s) for %d of %d stations'
+              % ('+'.join(parts), C.get('load_frame', 'cf'), len(corrections), len(net.names())))
     net.clean(steps=steps, period=(decyear(C['start']), decyear(C['end']) + 1 / 12), min_years=C['min_years'],
               corrections=corrections)
     net.daily() if C.get('step') == 'day' else net.monthly()
@@ -110,9 +112,31 @@ def main():
     if C.get('far_field'):
         # water outside the cells, predicted from GRACE, is removed first: GNSS alone cannot tell it from water inside
         f, t0 = C['far_field'], time.time()
-        gfar = Mascon.read(grace_file, box=(lat_min - f, lat_max + f, lon_min - f, lon_max + f)).anomalies(C['reference'])
-        ds = remove_far_field(ds, gfar, lln, exclude=(lat_min - b, lat_max + b, lon_min - b, lon_max + b))
-        print('far field: GRACE load beyond %g deg of the box (up to %g deg) removed (%.0f s)' % (b, f, time.time() - t0))
+        whole = C.get('far_field_global', True)
+        box = None if whole else (lat_min - f, lat_max + f, lon_min - f, lon_max + f)
+        model = C.get('far_field_model')
+        if model:                                   # GRACE-independent: a hydrological model (land storage only)
+            files = Path(model['files']) if Path(model['files']).is_absolute() else \
+                FileTool.get_input_dir() / model['files']
+            gfar = Mascon.read_model(files, model.get('variable', 'tws_mean'), box=box)
+            ref = [m for m in gfar.months if C['reference'][0] <= m <= C['reference'][1]]
+            gfar = gfar.anomalies((ref[0], ref[-1]))
+            land_only = True
+        else:
+            gfar = Mascon.read(grace_file, box=box).anomalies(C['reference'])
+            # the ocean load is in NTOL: predicting the ocean mascons as well would remove it twice
+            land_only = 'NTOL' in (C.get('load_models') or ())
+        ds = remove_far_field(ds, gfar, lln, exclude=(lat_min - b, lat_max + b, lon_min - b, lon_max + b),
+                              land=land_only or None, near=f if whole else None)
+        del gfar
+        print('far field: %s %s load beyond %g deg of the box removed (0.5 deg cells up to %g deg%s) (%.0f s)'
+              % ('model' if model else 'GRACE', 'land' if land_only else 'land and ocean', b, f,
+                 ', 2 deg cells beyond' if whole else '',
+                 time.time() - t0))
+    if C.get('event_qc'):                                    # short event in daily data (e.g. HARVEY)
+        n0 = len(ds.names)
+        ds = ds.event_qc(**C['event_qc'])
+        print('event quality control: %d of %d stations kept' % (len(ds.names), n0))
     if C.get('cme_reference'):
         ring = reference_ring()
         ds = ds.remove_common_mode(ring if ring else C['cme_reference'])
@@ -138,7 +162,9 @@ def main():
     inside = land_fraction(glat, glon, 0.25) >= 0.5          # comparison region: land in the box
     gnss = res.regional_series(glat, glon, inside)
     mass = res.regional_mass(glat, glon, inside)
-    rows = ['month,gnss_ewh_mm,gnss_mass_gt,grace_ewh_mm,n_stations']
+    # formal 1-sigma of the regional mean (data noise only, scaled by the a-posteriori unit weight of each epoch)
+    sig = inv.regional_sigma(res, glat, glon, inside)
+    rows = ['month,gnss_ewh_mm,gnss_sigma_mm,gnss_mass_gt,grace_ewh_mm,n_stations']
     if grace_file.exists():
         g = Mascon.read(grace_file, box=(lat_min - 1, lat_max + 1, lon_min - 1, lon_max + 1)).anomalies(C['reference'])
         gseries = g.regional_series(glat, glon, inside)
@@ -151,12 +177,15 @@ def main():
                          'amplitude ratio = %.2f' % (C['box'], stats['n'], ', both detrended' if detrend else '',
                                                      stats['r'], 1e3 * stats['rms'], stats['nse'],
                                                      stats['amplitude_ratio']))
+        lines.append('formal 1-sigma of the GNSS regional mean (data noise, a posteriori): median %.1f mm, 90th '
+                     'percentile %.1f mm' % (1e3 * np.median(sig), 1e3 * np.percentile(sig, 90)))
         summary = '\n'.join(lines) if stats['n'] >= 3 else \
             'no comparison with GRACE: fewer than 3 common months (e.g. inside the 2017-2018 GRACE/GRACE-FO gap)'
     else:
         gs, summary = {}, 'no GRACE file at %s: comparison skipped' % grace_file
-    for m, e, ms, n in zip(res.months, gnss, mass, res.n_stations):
-        rows.append('%s,%.2f,%.2f,%s,%d' % (m, 1e3 * e, ms, '%.2f' % (1e3 * gs[m]) if m in gs else '', n))
+    for m, e, sg, ms, n in zip(res.months, gnss, sig, mass, res.n_stations):
+        rows.append('%s,%.2f,%.2f,%.2f,%s,%d' % (m, 1e3 * e, 1e3 * sg, ms, '%.2f' % (1e3 * gs[m]) if m in gs else '',
+                                                n))
     (out / 'series.csv').write_text('\n'.join(rows) + '\n')
     (out / 'summary.txt').write_text(summary + '\n')
     print(summary)

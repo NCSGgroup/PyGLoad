@@ -95,6 +95,14 @@ def test_gnss_to_grace(tmp_path, lln):
     est = res.regional_series(glat, glon)
     assert np.corrcoef(est, truth)[0, 1] > 0.97
 
+    # formal uncertainty of the regional mean: g^T Cx g (solver covariance) x a-posteriori unit weight
+    sig = inv.regional_sigma(res, glat, glon)
+    sv, d, _ = inv.solver(res.months[0])
+    S = cells.load_synthesis(np.eye(cells.n_param), gb2.ravel(), gl2.ravel())
+    g = S @ w.ravel() / w.sum()
+    ref = np.sqrt(g @ sv.covariance(res.alpha[0]) @ g) * sv.solve(d, res.alpha[0]).sigma0
+    assert sig.shape == (96,) and np.all(sig > 0) and abs(sig[0] - ref) < 0.02 * ref
+
     # the same comparison through a GRACE mascon file
     write_grace(tmp_path / 'mascon.nc', res.months)
     g = Mascon.read(tmp_path / 'mascon.nc').anomalies(ds.reference)
@@ -118,6 +126,67 @@ def test_far_field_ignores_the_load_inside_and_predicts_the_load_outside(lln):
     direct = cells.design_matrix(np.array([45.0]), np.array([5.0]), lln, pgw.Displacement.Vertical) @ \
         ewh[1].reshape(lat.size // 2, 2, lon.size // 2, 2).mean((1, 3)).ravel()
     assert p[1, 0] < 0 and abs(p[1, 0] - direct[0]) < 0.05 * abs(direct[0])   # outside load: as the full forward
+
+
+def test_read_model_joins_yearly_files_and_fills_the_ocean(tmp_path):
+    """a model TWS field (one file per year, mm, rows north to south, NaN over the ocean) read as a Mascon"""
+    import netCDF4 as nc
+    lat, lon = 89.75 - 0.5 * np.arange(360), -179.75 + 0.5 * np.arange(720)
+    for y in (2011, 2010):
+        with nc.Dataset(tmp_path / ('OL_monthly_%d.nc' % y), 'w') as f:
+            f.createDimension('time', 12), f.createDimension('lat', 360), f.createDimension('lon', 720)
+            t = f.createVariable('time', 'f8', ('time',)); t.units = 'days since %d-01-01 00:00:00' % y
+            t[:] = 30.4 * np.arange(12) + 15
+            f.createVariable('lat', 'f8', ('lat',))[:] = lat
+            f.createVariable('lon', 'f8', ('lon',))[:] = lon
+            v = f.createVariable('tws_mean', 'f4', ('time', 'lat', 'lon'), fill_value=1e20); v.units = 'mm'
+            a = np.full((12, 360, 720), 10.0 * (y - 2009)) + np.arange(12)[:, None, None]
+            a[:, :, :100] = np.ma.masked                                         # "ocean"
+            v[:] = np.ma.masked_where(np.broadcast_to(np.arange(720) < 100, a.shape), a)
+    m = Mascon.read_model(tmp_path / 'OL_monthly_*.nc')
+    assert m.months[0] == '2010-01' and m.months[-1] == '2011-12' and len(m.months) == 24
+    assert m.lat[0] < m.lat[-1] and m.ewh.shape == (24, 360, 720)
+    assert np.isclose(m.ewh[13, 0, -1], 0.021) and (m.ewh[:, :, :100] == 0).all()     # mm -> m; ocean -> 0
+
+
+def test_far_field_land_only_leaves_out_the_ocean_load(lln):
+    """land=...: only the land part of each cell is predicted (the ocean load is in NTOL, removed from the series)"""
+    from src.observations.grace import far_field
+    lat = np.arange(30.125, 60, 0.25)
+    lon = np.arange(-20 + 0.125, 30, 0.25)
+    lo2, la2 = np.meshgrid(lon, lat)
+    ewh = (0.05 + 0.02 * np.sin(np.deg2rad(4 * lo2)))[None] * np.ones((2, 1, 1))
+    m = Mascon(['2020-01', '2020-02'], lat, lon, ewh)
+    def sea(la, lo, res):                       # land fraction: ocean west of 5 W, coast (half land) 5 W - 0, land east
+        o = np.meshgrid(lo, la)[0]
+        return np.where(o < -5, 0.0, np.where(o < 0, 0.5, 1.0))
+    _, p = far_field(m, np.array([45.0]), np.array([5.0]), lln, exclude=(40, 50, 0, 10), land=sea)
+    # the same as predicting a mascon grid that holds the land load only
+    cla = lat.reshape(-1, 2).mean(1)
+    clo = lon.reshape(-1, 2).mean(1)
+    w = np.repeat(np.repeat(sea(cla, clo, 0.5), 2, 0), 2, 1)
+    _, q = far_field(Mascon(m.months, lat, lon, ewh * w), np.array([45.0]), np.array([5.0]), lln,
+                     exclude=(40, 50, 0, 10))
+    _, full = far_field(m, np.array([45.0]), np.array([5.0]), lln, exclude=(40, 50, 0, 10))
+    assert np.allclose(p, q, rtol=1e-10, atol=1e-12)
+    assert abs(p[0, 0]) < 0.9 * abs(full[0, 0])                               # the ocean load is really left out
+
+
+def test_far_field_coarse_cells_beyond_near_match_the_fine_cells(lln):
+    """near/coarse: the whole globe at little cost, as the fine cells everywhere"""
+    from src.observations.grace import far_field
+    lat = np.arange(-89.0, 90, 2.0)
+    lon = np.arange(-179.0, 180, 2.0)
+    lo2, la2 = np.meshgrid(lon, lat)
+    ewh = 0.1 * np.cos(np.deg2rad(la2)) * np.sin(np.deg2rad(3 * lo2) + np.deg2rad(2 * la2))[None]
+    m = Mascon(['2020-01'], lat, lon, ewh)
+    slat, slon = np.array([45.0, 47.0]), np.array([5.0, 8.0])
+    _, fine = far_field(m, slat, slon, lln, exclude=(40, 50, 0, 10), resolution=2.0)
+    _, mixed = far_field(m, slat, slon, lln, exclude=(40, 50, 0, 10), resolution=2.0, near=8.0, coarse=6.0)
+    band = lambda a, o, r: np.ones((a.size, o.size)) * (np.abs(a - 45) < 30)[:, None]     # the near load only
+    _, local = far_field(m, slat, slon, lln, exclude=(40, 50, 0, 10), resolution=2.0, near=8.0, coarse=6.0, land=band)
+    assert np.allclose(mixed, fine, rtol=0.01, atol=1e-6)
+    assert not np.allclose(local, fine, rtol=0.01)                            # the far load matters
 
 
 def test_remove_far_field_keeps_every_gnss_month(lln):
@@ -245,3 +314,22 @@ def test_remove_common_mode_by_stacking():
     out = ds.remove_common_mode((31, 33, -99, -97) if ((lat > 31) & (lon < -97)).sum() >= 3 else (30.5, 33, -99, -91))
     assert np.allclose(out.meta['common_mode']['U'], cme, atol=1e-12)
     assert np.allclose(out.values['U'], signal, atol=1e-12)
+
+
+def test_event_qc_keeps_loaded_stations_and_rejects_gaps_and_noise():
+    """the event window criteria (Milliner et al., 2018): a station with a storm signal but normal noise is kept,
+    one with few days in the window and one with three times the noise are rejected"""
+    from src.preprocessing import GNSSDataset
+    rng = np.random.default_rng(11)
+    n, nd = 30, 40
+    days = ['2017-08-%02d' % d for d in range(1, 32)] + ['2017-09-%02d' % d for d in range(1, 10)]
+    v = 2e-3 * rng.standard_normal((nd, n))
+    v[25:, 0] -= 0.02                                         # station 0: 20 mm storm subsidence, normal noise
+    v[5:, 1] = np.nan                                         # station 1: 12 % of the days
+    v[:, 2] = 8e-3 * rng.standard_normal(nd)                  # station 2: four times the noise
+    ds = GNSSDataset([str(i) for i in range(n)], np.full(n, 30.0), np.linspace(-98, -92, n), days, {'U': v},
+                     {'U': np.full((nd, n), 2e-3)}, ('U',), (days[0], days[20]))
+    out = ds.event_qc((days[0], days[-1]))
+    assert '0' in out.names
+    assert set(out.meta['event_qc']) == {'1', '2'}
+    assert len(out.names) == n - 2 and out.values['U'].shape == (nd, n - 2)

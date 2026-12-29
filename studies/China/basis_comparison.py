@@ -21,7 +21,6 @@ Reference: CD-LGF 0.1 (uniform load per mascon, the configuration recommended by
 
 Run from any folder:  python studies/China/basis_comparison.py          (about 10 min on 2 cores)
 """
-import os
 import sys
 import time
 import warnings

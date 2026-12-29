@@ -1,4 +1,3 @@
-import os
 import sys
 from pathlib import Path
 
@@ -11,12 +10,11 @@ OUTPUT = str(FileTool.get_output_dir()) + '/'   # <data root>/output/
 TEMP = str(FileTool.get_temp_dir()) + '/'   # <data root>/temp/
 import pygmt
 import numpy as np
-from src.earth.love_numbers import LoveNumber, LLN_Data, LLN_variable, Frame
-from src.basis.green.disk_load import DiskLoad, EarthConstant
+from src.earth.love_numbers import LoveNumber, LLN_Data
+from src.basis.green.disk_load import DiskLoad
 
 
 def demo1():
-    from src.config import FileTool
     lln = LoveNumber().config(lmax=40000, method=LLN_Data.PREM).get_Love_number()
 
     # file = FileTool.get_input_dir('LLN/PREM-LGFs.dat')
@@ -70,7 +68,6 @@ def demo2():
     :return:
     """
 
-    from src.config import FileTool
     lmax_list = np.arange(100, 40100, 100)
     radius = 0.1
     thickness = 1
@@ -137,7 +134,6 @@ def demo2():
 
 
 def demo3():
-    from src.config import FileTool
 
     LLN_list = [LLN_Data.PREM,LLN_Data.PREMhard,LLN_Data.PREMsoft]
     U,V,G={},{},{}

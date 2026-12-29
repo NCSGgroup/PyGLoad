@@ -170,6 +170,31 @@ class MonthlyInversion:
             sv, d, ok = self.solver(m)
             self.alpha_by_month[m] = sv.choose_alpha(d, alphas=alphas, method=method, **kwargs)[0]
 
+    def regional_sigma(self, result, lat, lon, inside=None, aposteriori=True):
+        """
+        Formal standard deviation [m] of the regional mean EWH of each epoch (result.regional_series): the data noise
+        propagated through the regularised solution, g^T Cx g with Cx = (N + aR)^-1 N (N + aR)^-1, scaled by the
+        a-posteriori unit weight of the epoch (aposteriori=True), so that it reflects the actual misfit rather than the
+        assumed sigmas. It does not contain the regularisation bias (signal the network does not resolve, judged with
+        checkerboard tests) nor errors of the corrections (frame, far field, common mode).
+        """
+        lo2, la2 = np.meshgrid(lon, lat)
+        m = np.ones(la2.shape, bool) if inside is None else (inside(la2, lo2) if callable(inside) else inside)
+        w = np.cos(np.deg2rad(la2[m]))
+        S = self.basis.load_synthesis(np.eye(self.n_load), la2[m], lo2[m])       # (n_load, n_points)
+        g = np.zeros(self.A[self.components[0]].shape[1])
+        g[:self.n_load] = S @ w / w.sum()
+        out = []
+        with self._limit():
+            for k, month in enumerate(result.months):
+                sv, d, ok = self.solver(month)
+                lam, V = sv._eigen()
+                a = result.alpha[k] * sv.scale
+                var = np.sum((g @ V) ** 2 * lam / (lam + a) ** 2)
+                s0 = sv.solve(d, result.alpha[k]).sigma0 if aposteriori else 1.0
+                out.append(np.sqrt(max(var, 0.0)) * s0)
+        return np.array(out)
+
     def run(self, alpha, months=None, lb=None, ub=None, min_stations=5):
         """
         :param alpha: one value for all months, or 'per_month' to use self.alpha_by_month (run choose_alpha first)

@@ -12,9 +12,6 @@ import gzip
 import math
 
 import numpy as np
-# import warnings
-#
-# warnings.filterwarnings("error")
 
 
 class GeoMathKit:
@@ -269,10 +266,3 @@ class GeoMathKit:
         lat = np.arange(-90 + grid_size / 2, 90, step=grid_size)
 
         return lat, lon
-
-
-if __name__ == '__main__':
-    # CS = np.array([23, 56, 78, 90, 32, 34])
-    # GeoMathKit.CS_1dTo2d(CS)
-
-    GeoMathKit.global_equal_distance_grid(1)

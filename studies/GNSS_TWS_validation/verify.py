@@ -19,7 +19,6 @@ import numpy as np
 import pandas as pd
 
 import config
-from config import FRAMES
 
 PUBLISHED = {('igs20cf', 'CSR'): 0.15, ('igs20cf', 'JPL'): 0.13, ('igs14', 'CSR'): 0.06, ('igs14', 'JPL'): 0.06}
 SCORES = ['r_total', 'r_seas', 'r_nonseas', 'r_nonseas_dt', 'amp_ratio', 'phase_diff_d', 'wrms_red', 'wrms_red_nodt']

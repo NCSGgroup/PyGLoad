@@ -4,7 +4,7 @@ regulariser swapped from the Laplacian (roughness) to area-weighted damping (R =
 norm), so that Slepian (damping) and cells can be compared with the same kind of prior.
 Results: <data root>/output/inversion_PNW_Fu2015/damping_summary.csv
 """
-import os, sys, time, warnings
+import time, warnings
 from pathlib import Path
 import numpy as np
 import sys

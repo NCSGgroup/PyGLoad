@@ -1,4 +1,3 @@
-import os
 import sys
 from pathlib import Path
 
@@ -15,8 +14,7 @@ import pygmt
 import numpy as np
 
 from src.utils.enums import Displacement
-from src.earth.love_numbers import LoveNumber, LLN_Data, LLN_variable, Frame
-from src.basis.green.disk_load import DiskLoad, EarthConstant
+from src.earth.love_numbers import LoveNumber, LLN_Data
 from src.forward.disk import GFA_displacement, grid2radius, GFA_regular_grid
 import netCDF4 as nc
 from pathlib import Path
@@ -254,7 +252,6 @@ def demo3_SH():
 def compare_SH_Green():
     """Needs temp/sh.npy and temp/100_dis.npy: SH and D-LGF results for 181 monthly epochs, which no script in this
     repository writes (demo3_SH and demo2_Green write single-epoch sh2.npy and 100_dis2.npy). Kept for reference."""
-    from src.basis.spherical_harmonic.data_class import GRID, Enums
     for f in ('sh.npy', '100_dis.npy'):
         if not (FileTool.get_temp_dir(f)).exists():
             raise FileNotFoundError('compare_SH_Green needs %s (181 monthly epochs), not produced by this repository'
@@ -537,9 +534,7 @@ def cal_SH_loss():
 
 
 if __name__ == '__main__':
-    # demo1()
     # demo2_plot()
-    # demo3()
     # demo3_SH()
     # compare_SH_Green()
     # demo2_Green()

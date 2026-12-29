@@ -1,9 +1,10 @@
 cff-version: 1.2.0
 message: "If you use PyGLoad, please cite the software and the paper below."
-title: "PyGLoad: a multi-basis toolbox for surface-loading deformation and GNSS inversion of terrestrial water storage"
+title: "PyGLoad: an open-source Python toolbox for GNSS loading modelling and terrestrial water storage inversion"
 type: software
-version: 0.9.0
-date-released: 2026-11-07
+version: 1.0.0
+date-released: 2026-12-31   # set to the release date
+# doi: 10.5281/zenodo.XXXXXXX   # add the Zenodo DOI after the release
 license: MIT
 repository-code: "https://github.com/NCSGgroup/PyGLoad"
 authors:
@@ -11,6 +12,18 @@ authors:
     given-names: Fan
     affiliation: "Geodesy Group, Aalborg University"
     email: fany@plan.aau.dk
+  - family-names: Schumacher
+    given-names: Maike
+    affiliation: "Geodesy Group, Aalborg University"
+  - family-names: Mehrnegar
+    given-names: Nooshin
+    affiliation: "GFZ Helmholtz Centre for Geosciences"
+  - family-names: Zhang
+    given-names: Weihang
+    affiliation: "The Ohio State University"
+  - family-names: Forootan
+    given-names: Ehsan
+    affiliation: "Geodesy Group, Aalborg University"
 preferred-citation:
   type: article
   title: "On the choice of basis functions for modeling Earth's elastic deformation due to surface loading"

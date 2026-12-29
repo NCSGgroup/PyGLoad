@@ -21,22 +21,6 @@ def box2shp(box_area=(70.1, 33.9, -11.1, 45.1)):
     d = {'ID': [0], 'geometry': [poly]}
     gdf = gpd.GeoDataFrame(d, crs='epsg:4326')
 
-    # '''visualization'''
-    # import pygmt
-    # import geopandas as gpd
-    # fig = pygmt.Figure()
-    # pygmt.config(MAP_HEADING_OFFSET=0, MAP_TITLE_OFFSET=-0.2)
-    # pygmt.config(FONT_ANNOT='10p', COLOR_NAN='white')
-    # pygmt.makecpt(cmap='wysiwyg', series=[0, 56], background='o')
-    # region = 'g'
-    # pj = "Q30/-20/12c"
-    # fig.basemap(region=region, projection=pj,
-    #             frame=['WSne', 'xa10f5+lLongitude (\\260 E)', 'ya5f5+lLatitude (\\260 N)'])
-    #
-    # fig.coast(shorelines="1/0.2p", region=region, projection=pj, water="skyblue")
-    # fig.plot(data=gdf.boundary, pen="0.5p,red", projection=pj)
-    # fig.show()
-
     return gdf
 
 
@@ -64,13 +48,8 @@ class basin2grid_shp:
         lat_ld = lat_lu - sub_basin[0]
         lon_ld = lon_lu.copy()
 
-        # lat_rd = lat_lu - sub_basin[0]
-        # lon_rd = lon_lu + sub_basin[1]
-
-        # lon_lu, lat_lu = np.meshgrid(lon_lu, lat_lu)
         lon_ru, lat_ru = np.meshgrid(lon_ru, lat_ru)
         lon_ld, lat_ld = np.meshgrid(lon_ld, lat_ld)
-        # lon_rd, lat_rd = np.meshgrid(lon_rd, lat_rd)
 
         poly = box(xmin=lon_ld, ymin=lat_ld, xmax=lon_ru, ymax=lat_ru)
         ID = [i for i in range(1, num_sub_basins + 1)]
@@ -238,13 +217,10 @@ class basinMask:
 
         mask_all = np.zeros(np.shape(lat))
         for id in np.arange(gdf.ID.size) + 1:
-            # if id !=3: continue
             bd1 = gdf[gdf.ID == id]
             mask1 = shapely.vectorized.touches(bd1.geometry.item(), lon, lat)
             mask2 = shapely.vectorized.contains(bd1.geometry.item(), lon, lat)
             mask3 = mask1 + mask2
-            # mask3=mask2
-            # print('Mask for %s' % bd1.ID.values[0])
             mask_basin[bd1.ID.values[0]] = mask3
             mask_all += mask3
 
@@ -309,13 +285,10 @@ class basinMask:
 
         mask_all = np.zeros(np.shape(lat))
         for id in np.arange(gdf.ID.size) + 1:
-            # if id !=3: continue
             bd1 = gdf[gdf.ID == id]
             mask1 = shapely.vectorized.touches(bd1.geometry.item(), lon, lat)
             mask2 = shapely.vectorized.contains(bd1.geometry.item(), lon, lat)
             mask3 = mask1 + mask2
-            # mask3=mask2
-            # print('Mask for %s' % bd1.ID.values[0])
             if self.box_mask is not None:
                 mask3 = (mask3 * self.box_mask).astype(bool)
 
@@ -349,9 +322,6 @@ class basinMask:
         box_mask_id = [lati[0], lati[1] + 1, loni[0], loni[1] + 1]
 
         lon, lat = np.meshgrid(lon, lat)
-        # box_mask = np.zeros(np.shape(lon))
-        #
-        # box_mask[box_mask_id[0]:box_mask_id[1], box_mask_id[2]:box_mask_id[3]] = 1
 
         lon = lon[box_mask_id[0]:box_mask_id[1], box_mask_id[2]:box_mask_id[3]]
         lat = lat[box_mask_id[0]:box_mask_id[1], box_mask_id[2]:box_mask_id[3]]
@@ -404,88 +374,3 @@ class getMask_flow:
             self.mask, self.lat, self.lon = bm.shp_to_mask_global()
 
         pass
-
-
-def demo1():
-    gmf = getMask_flow(basin_name='exp', coarse_cell=3, small_cell=0.5, is_ocean_removed=True)
-
-    gmf.getShp(box_area=(71.6, 36.1, -11.1, 42.1)).shp2mask(is_crop=True)
-    pass
-
-def demo2():
-
-    bm = basinMask(mask_resolution=1, new_mask_name='EU')
-    bm.load_shp(shp = str(FileTool.get_cache_dir('shp/EU/EU.shp')))
-    bm.shp_to_mask_crop(crop_box={
-        "lat": [
-            71.6,
-            36.1
-        ],
-        "lon": [
-            -11.1,
-            42.1
-        ]})
-    pass
-
-def demo_visualization():
-    box_area = (71.6, 36.1, -11.1, 42.1)
-    gdf = gpd.read_file(filename=str(FileTool.get_cache_dir('shp/EU/EU.shp')))
-
-    import pygmt
-
-    fig = pygmt.Figure()
-    pygmt.config(MAP_HEADING_OFFSET=0, MAP_TITLE_OFFSET=-0.2)
-    pygmt.config(FONT_ANNOT='10p', COLOR_NAN='white')
-    pygmt.makecpt(cmap='wysiwyg', series=[0, 56], background='o')
-
-    region = [box_area[2] - 5, box_area[3] + 5, box_area[1] - 5, box_area[0] + 5]
-    pj = "Q30/-20/12c"
-    fig.basemap(region=region, projection=pj,
-                frame=['WSne', 'xa10f5+lLongitude (\\260 E)', 'ya5f5+lLatitude (\\260 N)'])
-
-    # fig.show()
-
-    '''mask visualization'''
-    h5 = h5py.File(str(FileTool.get_cache_dir('mask/EU_res_1_crop.h5')), 'r')
-    lat = h5['lat'][:]
-    lon = h5['lon'][:]
-    mask = h5['basin'][:]
-    res = h5['resolution'][()].item()
-    # box_id = h5['mask2global_id'][:]
-
-    # mask = h5['sub_basin_23'][:]
-    pygmt.makecpt(cmap='polar', series=[-1, 1], background='o')
-    data_region = [min(lon[0]), max(lon[0]), min(lat[:, 0]), max(lat[:, 0])]
-
-    ee = pygmt.xyz2grd(y=lat.flatten(), x=lon.flatten(), z=mask.flatten(),
-                       spacing=(res, res), region=data_region)
-
-    # pj = 'Q10c'
-    fig.grdimage(
-        grid=ee,
-        cmap=True,
-        # frame=['xaf', 'yaf'] + ['+t %s v.s. %s (%.1f mm)' % (dt1.name, miss2.name+'_'+dt2.name, statistic)],
-        frame=['xaf', 'yaf'],
-        # frame=['xaf', 'yaf'] + ['+t %s v.s. %s' % (miss1.name + '_' + dt1.name, miss2.name + '_' + dt2.name)],
-        # dpi=100,
-        projection=pj,
-        interpolation='n',
-        # nan_transparent=True,
-        region=region
-    )
-
-    fig.coast(shorelines="1/0.2p", region=region, projection=pj, water='lightblue')
-
-    for i in range(1, gdf.shape[0] + 1):
-        xy = gdf[gdf.ID == i].centroid
-        fig.text(x=xy.x, y=xy.y, text="%s" % i, font='7p,black')
-
-    fig.plot(data=gdf.boundary, pen="0.5p,blue", projection=pj)
-
-    fig.show()
-    pass
-
-
-if __name__ == '__main__':
-    # demo2()
-    demo_visualization()

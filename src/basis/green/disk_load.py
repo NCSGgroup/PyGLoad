@@ -9,7 +9,7 @@ import warnings
 
 import numpy as np
 
-from src.earth.love_numbers import LoveNumber, LLN_Data, LLN_variable, Frame
+from src.earth.love_numbers import LoveNumber, LLN_variable
 from src.basis.green.legendre import Legendre_polynomial
 from src.utils.constants import EarthConstant
 
@@ -267,33 +267,3 @@ class DiskLoadTable:
         """kernel of the disk of the given radius (scalar) at distance(s) psi [degree], any shape"""
         k = int(self.radius_index(radius))
         return np.interp(np.clip(psi, 1e-6, 180 - 1e-6), self.psi, self.table(kind)[:, k])
-
-
-def demo():
-    from src.config import FileTool
-    lln = LoveNumber().config(lmax=40000, method=LLN_Data.REF).get_Love_number()
-
-    # file = FileTool.get_input_dir('LLN/PREM-LGFs.dat')
-    # theta = np.loadtxt(file, skiprows=1, usecols=0)
-    # theta = 0.001100220044009
-    theta = np.array([0.001000200040008, 0.001100220044009])
-    load = DiskLoad(lln=lln, radius=0.10).configure(residence=theta)
-    u = load.getVertical()
-    v = load.getHorizental()
-    g = load.getGeoidheight()
-    print(u)
-    print(v)
-    print(g)
-
-    load = DiskLoad_constrain(lln=lln, radius=0.10, constrain_factor=0.01).configure(residence=theta)
-    u = load.getVertical()
-    v = load.getHorizental()
-    g = load.getGeoidheight()
-    print(u)
-    print(v)
-    print(g)
-    pass
-
-
-if __name__ == '__main__':
-    demo()

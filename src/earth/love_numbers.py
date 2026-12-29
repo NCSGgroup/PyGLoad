@@ -167,15 +167,3 @@ class LoveNumber:
         self.frame = target
 
         return self
-
-
-def demo():
-    lln = LoveNumber().config(lmax=300, method=LLN_Data.PREM).get_Love_number()
-    for fr in (Frame.CM, Frame.CF, Frame.CE):
-        lln.convert(fr)
-        print(fr, [lln.LLN[v][1] for v in (LLN_variable.h, LLN_variable.l, LLN_variable.k)])
-    pass
-
-
-if __name__ == '__main__':
-    demo()

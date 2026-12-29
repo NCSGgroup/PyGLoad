@@ -20,20 +20,30 @@ OVERRIDES = {
                    window=('2017-08-01', '2017-10-10'),               # days inverted (Milliner et al., 2018)
                    buffer=1.0,                                        # dense network, local event: cells 1 deg beyond it
                    # common mode stacked from the stations NW of the rain, as Milliner et al. (2018) did. The regional
-                   # level depends on this choice (peak 28 Gt with it, 62 Gt with a ring of stations 700-1300 km away:
+                   # level depends on this choice (peak 32 Gt with it, 56 Gt with a ring of stations 700-1300 km away:
                    # cme_reference=dict(center=(29.8, -95.0), min_km=700, max_km=1300)), because every reference
                    # carries its own slow signal; see the paper's Harvey section
                    cme_reference=(31.0, 33.5, -99.0, -97.0),
-                   common_mode=()),                                   # (stacking replaces the inversion's offsets)
+                   common_mode=(),                                    # (stacking replaces the inversion's offsets)
+                   # quality control for the event, as Milliner et al. (2018): at least 70 % of the days in the
+                   # window and day-to-day noise at most 3 times the network median; then one year of data suffices
+                   # for the trajectory fit (instead of 4), so stations installed shortly before the event are kept
+                   min_years=1.0,
+                   event_qc=dict(window=('2017-08-01', '2017-10-10'), min_fraction=0.7, max_noise_ratio=3.0)),
 }
 _region = os.environ.get('GNSS_GRACE_REGION', 'PNW')
 _components = os.environ.get('GNSS_GRACE_COMPONENTS', 'U')         # 'U' or 'UNE'
+# frame of the NTAL/NTOL predictions: 'cf' (as NGL's old combined files; all results so far), 'cm', or 'mixed' (NTAL in
+# CM, NTOL in CF: the ocean mascons hold the ocean bottom pressure, so the GRACE geocentre motion already contains the
+# ocean's degree 1 but not that of the atmosphere over land)
+_load_frame = os.environ.get('GNSS_GRACE_LOAD_FRAME', 'cf')
 _step = os.environ.get('GNSS_GRACE_STEP', OVERRIDES.get(_region, {}).get('step', 'month'))   # 'month' or 'day'
 if _region not in REGIONS:
     raise ValueError('GNSS_GRACE_REGION=%s; known regions: %s' % (_region, ', '.join(REGIONS)))
 
 CONFIG = dict(
-    name=_region + ('' if _components == 'U' else '_' + _components) + ('' if _step == 'month' else '_daily'),
+    name=_region + ('' if _components == 'U' else '_' + _components) + ('' if _step == 'month' else '_daily')
+         + ('' if _load_frame == 'cf' else '_lp' + _load_frame),
                                                 # output folder, e.g. PNW, PNW_UNE, PNW_daily
     box=REGIONS[_region],
     start='2006-01', end='2022-12',             # period
@@ -49,14 +59,28 @@ CONFIG = dict(
     resolution=0.5,                             # cell size of the inversion [deg]
     buffer=2.0,                                 # cells extend this far beyond the station box [deg]
     min_land=0.3,                               # cells with less land are left out (0: keep ocean cells)
-    far_field=12.0,                             # subtract the displacement of GRACE load outside the cells, within
-                                                # this many degrees of the box (0: none); needs grace_file
+    far_field=12.0,                             # subtract the displacement of the GRACE load outside the cells
+                                                # (0: none; needs grace_file): 0.5-degree cells within this many
+                                                # degrees of the box, 2-degree cells over the rest of the globe
+                                                # (far_field_global=False: nothing beyond far_field degrees). Only the
+                                                # land load is predicted when load_models removes NTOL: the ocean
+                                                # mascons hold the non-tidal ocean bottom pressure (GAD restored),
+                                                # which NTOL already removed from the series
+    far_field_global=True,
+    far_field_model=None,                       # None: the far field from grace_file. Or a GRACE-independent model,
+                                                # dict(files=<NetCDF file or glob, absolute or under <data root>/input/>,
+                                                # variable='tws_mean'), e.g. the WaterGAP 2.2e open loop of PyGLDA v2:
+                                                # dict(files='models/WaterGAP_OL_global/OL_monthly_*.nc',
+                                                #      variable='tws_mean'); its land storage only (mm per land area)
     kernel='disk',                              # 'point_mass', 'disk' or 'cluster_disk'
     lmax=13000,                                 # Love numbers (Wang et al., 2012), CF frame
     alpha_method='gcv',                         # 'gcv', 'discrepancy', 'lcurve'
     nonnegative=False,                          # anomalies can be negative
     load_models=('NTAL', 'NTOL'),               # NGL/ESMGFZ load predictions removed from the series (atmosphere,
                                                 # non-tidal ocean); () keeps them. Needs download.py's loadpred/ files
+    load_frame={'cf': 'cf', 'cm': 'cm', 'mixed': {'NTAL': 'cm', 'NTOL': 'cf'}}[_load_frame],
+                                                # frame of the load predictions (GNSS_GRACE_LOAD_FRAME, see above);
+                                                # use 'cf' with cm_to_cf='ngl' (NGL's translation is total)
     cm_to_cf='grace',                           # series in CM, Love numbers in CF: 'grace' converts with the geocentre
                                                 # motion of the global grace_file (consistent with the comparison),
                                                 # 'ngl' with NGL's translation (needs download.py's loadpred_cmcf/

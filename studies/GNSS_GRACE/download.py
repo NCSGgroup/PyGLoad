@@ -38,7 +38,7 @@ if __name__ == '__main__':
     for k, v in list(failed.items())[:10]:
         print('  %s: %s' % (k, v))
     if CONFIG.get('load_models'):
-        status = ngl.download_load_predictions(sites, out / 'loadpred')
+        status = ngl.download_load_predictions(sites, out / 'loadpred', models=CONFIG['load_models'])
         failed = {k: v for k, v in status.items() if v not in ('ok', 'present')}
         print('load predictions: downloaded %d, already present %d, failed %d'
               % (sum(v == 'ok' for v in status.values()), sum(v == 'present' for v in status.values()), len(failed)))

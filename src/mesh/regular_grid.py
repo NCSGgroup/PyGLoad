@@ -22,7 +22,6 @@ class regular:
         b = GeoMathKit.angular_distance(point1_lat=lat_center, point1_lon=example, point2_lat=lat_center,
                                         point2_lon=example + grid_size)
 
-        # print(np.deg2rad(a) * np.deg2rad(b))
         r = np.sqrt(np.deg2rad(a) * np.deg2rad(b) / np.pi)
 
         return np.rad2deg(r), EarthConstant.radiusm * r
@@ -39,7 +38,6 @@ class regular:
 
         area = np.cos(np.deg2rad(lat_center)) * np.deg2rad(grid_size) ** 2
 
-        # print(area)
         x = 1 - area / (2 * np.pi)
 
         r = np.arccos(x)

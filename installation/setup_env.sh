@@ -105,7 +105,8 @@ section "tests"
 (cd "$ROOT" && "$ENV_PY" -m pytest -q tests 2>&1 | tail -3) || die "tests failed"
 
 section "lock"
-$SOLVER env export -n "$ENV_NAME" --no-builds > "$LOCK" 2>/dev/null && echo "wrote $LOCK (exact versions of this install)"
+# without the machine-specific 'prefix:' line, so that the lock file is the same on every computer
+$SOLVER env export -n "$ENV_NAME" --no-builds 2>/dev/null | grep -v '^prefix:' > "$LOCK" && echo "wrote $LOCK (exact versions of this install)"
 
 echo; echo "=== install done | $(date) ==="
 echo "next:  conda activate $ENV_NAME"

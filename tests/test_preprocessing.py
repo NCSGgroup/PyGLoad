@@ -1,6 +1,5 @@
 """Tests of the GNSS preprocessing steps (synthetic NGL files, no external data needed)."""
 import numpy as np
-import pytest
 
 from src.preprocessing import GNSSNetwork, GNSSDataset, read_tenv3, read_ngl_steps
 from src.preprocessing import ngl
@@ -138,7 +137,8 @@ def test_ngl_load_predictions(tmp_path):
     assert np.allclose(d['U'], 2e-3 * np.cos(2 * np.pi * t) + 1e-3, atol=1e-5) and np.allclose(d['E'], 0)
     t, d = ngl.read_load_predictions(tmp_path / 'AAAA.tenv3', models=('HYDL',))
     assert np.allclose(d['U'], 5e-3)
-    assert set(ngl.load_corrections(tmp_path)) == {'AAAA'}
+    assert set(ngl.load_corrections(tmp_path, frame='cf')) == {'AAAA'}       # old combined files are CF
+    assert ngl.load_corrections(tmp_path, frame='cm') == {}
 
 
 def test_ngl_cmcf_and_combined_corrections(tmp_path):
@@ -172,3 +172,37 @@ def test_dataset_select():
     out = ds.select(box=(29, 36, -96, -94))
     assert out.names == ['A', 'B'] and out.values['U'].tolist() == [[1., 2.]]
     assert ds.select(names=['C']).names == ['C'] and ds.select(exclude=['A']).names == ['B', 'C']
+
+
+def test_ngl_load_predictions_new_layout(tmp_path):
+    """NGL's current layout (loadpredictions/<model>.<frame>/<site>): one file per model, summed like the old columns"""
+    t = np.arange(2015, 2016, 1 / 365.25)
+    for m, up in (('ntal', lambda tt: 2e-3 * np.cos(2 * np.pi * tt)), ('ntol', lambda tt: 1e-3 + 0 * tt)):
+        d = tmp_path / 'lp' / ('%s.cm' % m)
+        d.mkdir(parents=True)
+        lines = [' bbbb    30.0   -95.0    %s   tenv3 files through 17 jan 2026\n' % m]
+        lines += [' bbbb   15JAN01  %.4f   0.000100 -0.000200  %.6f\n' % (tt, up(tt)) for tt in t]
+        (d / 'bbbb').write_text(''.join(lines))
+    c = ngl.load_corrections(tmp_path / 'lp', frame='cm')
+    assert set(c) == {'BBBB'}
+    tc, dc = c['BBBB']
+    assert np.allclose(dc['U'], 2e-3 * np.cos(2 * np.pi * tc) + 1e-3, atol=3e-6) and np.allclose(dc['E'], 2e-4)
+    assert ngl.load_corrections(tmp_path / 'lp', ['BBBB'], models=('NTAL', 'HYDL'), frame='cm') == {}
+
+
+def test_ngl_load_prediction_frames(tmp_path):
+    """Old combined files hold CF predictions: used for frame='cf' only; frame='cm' reads the .cm files"""
+    t = np.arange(2015, 2016, 1 / 365.25)
+    for frame, up in (('cm', 3e-3), ('cf', 1e-3)):
+        for m in ('ntal', 'ntol'):
+            d = tmp_path / 'lp' / ('%s.%s' % (m, frame))
+            d.mkdir(parents=True)
+            lines = [' cccc    30.0   -95.0    %s   tenv3 files\n' % m]
+            lines += [' cccc   15JAN01  %.4f   0.0 0.0  %.6f\n' % (tt, up) for tt in t]
+            (d / 'cccc').write_text(''.join(lines))
+    cm = ngl.load_corrections(tmp_path / 'lp', ['CCCC'], frame='cm')['CCCC'][1]['U']
+    cf = ngl.load_corrections(tmp_path / 'lp', ['CCCC'], frame='cf')['CCCC'][1]['U']
+    assert np.allclose(cm, 6e-3) and np.allclose(cf, 2e-3)
+    mixed = ngl.load_corrections(tmp_path / 'lp', ['CCCC'], frame={'NTAL': 'cm', 'NTOL': 'cf'})['CCCC'][1]['U']
+    assert np.allclose(mixed, 4e-3)
+

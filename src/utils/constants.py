@@ -36,15 +36,3 @@ class EarthConstant_3:
     GM = EarthConstant.GM  # unit[m3/s2]
     g_wmo = EarthConstant.grav  # gravity constant g defined by WMO
     density_water = EarthConstant.rhow  # water density
-
-
-def demo():
-    print('M  =', EarthConstant.Mass)
-    print('GM =', EarthConstant.GM)
-    print('3/rho_e == 4*pi*a^3/M :', 3 / EarthConstant.rhoear,
-          4 * np.pi * EarthConstant.radiusm ** 3 / EarthConstant.Mass)
-    pass
-
-
-if __name__ == '__main__':
-    demo()

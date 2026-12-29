@@ -1,4 +1,3 @@
-import os
 import sys
 from pathlib import Path
 
@@ -11,8 +10,8 @@ OUTPUT = str(FileTool.get_output_dir()) + '/'   # <data root>/output/
 TEMP = str(FileTool.get_temp_dir()) + '/'   # <data root>/temp/
 import pygmt
 import numpy as np
-from src.earth.love_numbers import LoveNumber, LLN_Data, LLN_variable, Frame
-from src.basis.green.point_load import LGF_Kummer, EarthConstant, LGF_truncation
+from src.earth.love_numbers import LoveNumber, LLN_Data
+from src.basis.green.point_load import LGF_Kummer, LGF_truncation
 from src.basis.green.disk_load import DiskLoad, EarthConstant
 
 

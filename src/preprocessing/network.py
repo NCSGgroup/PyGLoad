@@ -1,21 +1,29 @@
 """
-A GNSS network from raw daily series to monthly displacement anomalies ready for inversion:
+A GNSS network from raw daily series to displacement anomalies ready for inversion:
 
     net = GNSSNetwork.from_files(files)                              # read_tenv3 for each file
-    net.clean(steps=read_ngl_steps(path, as_events=True))            # offsets, trajectory, outliers, quality control
+    corr = ngl.load_corrections(folder, net.names())                 # NTAL + NTOL predictions (optional)
+    net.clean(steps=read_ngl_steps(path, as_events=True), corrections=corr)   # loads removed, offsets, trajectory,
+                                                                     # outliers, quality control
     net.monthly()                                                    # calendar-month means and realistic sigmas
+                                                                     # (or net.daily(): daily epochs)
     net.spatial_filter(radius_km=500)                                # drop stations dominated by local effects
-    ds = net.to_dataset(reference=('2004-01', '2009-12'))            # GNSSDataset: (month x station) arrays
-    lat, lon, d, sigma, comps = ds.epoch('2020-01')                  # one month, stacked U, N, E
+    ds = net.to_dataset(reference=('2004-01', '2009-12'))            # GNSSDataset: (epoch x station) arrays
+    lat, lon, d, sigma, comps = ds.epoch('2020-01')                  # one epoch, stacked U, N, E
 
 clean() removes trend, offsets and (optionally) post-seismic terms and keeps the seasonal signal and the residual,
 which hold the loading signal. It also computes quality-control figures for every station and rejects stations that
 fail the thresholds; net.qc_table() lists them, net.rejected says why the others were dropped.
 
-Reference frame: NGL series are in IGS14/IGS20, whose origin is the centre of mass for the long-term trend but close
-to the centre of figure (CF) for seasonal loading. Compare with load Love numbers converted to the CF frame
-(LoveNumber.convert(Frame.CF)). Common-mode error: removing a network-wide common mode also removes part of the
-regional loading signal, so common_mode() is provided but not applied.
+Reference frame: NGL series (IGS14/IGS20) are in the centre-of-mass frame (CM), also for seasonal loading (NGL
+README_loadpred), whereas the load Love numbers are usually taken in the centre-of-figure frame (CF;
+LoveNumber.convert(Frame.CF)). Convert the series first: observations.grace.cm_to_cf (geocentre motion of the GRACE
+solution used for comparison) or ngl.load_corrections(..., cmcf_folder=...) (NGL's CM -> CF translation).
+
+Common-mode error: a network-wide common mode also contains regional loading (every station is loaded), so it is not
+removed here. For seasonal loading, estimate one offset per epoch and component in the inversion
+(MonthlyInversion(..., common_mode=('N', 'E'))); for an event in daily data, stack far reference stations
+(GNSSDataset.remove_common_mode). GNSSNetwork.common_mode() returns the network median for inspection only.
 """
 import csv
 from dataclasses import dataclass
@@ -421,6 +429,42 @@ class GNSSDataset:
         out.lat, out.lon = self.lat[keep], self.lon[keep]
         out.values = {c: v[:, keep] for c, v in self.values.items()}
         out.sigma = {c: v[:, keep] for c, v in self.sigma.items()}
+        return out
+
+    def event_qc(self, window, min_fraction=0.7, max_noise_ratio=3.0, component='U'):
+        """
+        Quality control for a short event in daily data (after Milliner et al., 2018, who kept stations with at least
+        70 % of the daily positions in the event window and at most three times the median variance of the network).
+        Multi-year criteria (e.g. clean(min_years=4)) can then be relaxed, so that stations installed shortly before
+        the event are kept.
+          - a station needs at least `min_fraction` of the days in `window` (first and last day, 'YYYY-MM-DD');
+          - its day-to-day noise in the window, the variance of the differences between consecutive days, may not
+            exceed `max_noise_ratio` times the median of the network. (Differences are used instead of the variance
+            of the series itself, which also contains the event: stations at the centre of the load would fail.)
+        :return: a new GNSSDataset; the rejected stations and reasons are in .meta['event_qc']
+        """
+        days = np.array([str(m)[:10] for m in self.months])
+        w = (days >= window[0]) & (days <= window[1])
+        if not w.any():
+            raise ValueError('no epochs in the window %s to %s' % tuple(window))
+        v = self.values[component][w]
+        frac = np.isfinite(v).mean(axis=0)
+        d = np.diff(v, axis=0)
+        n = np.isfinite(d).sum(axis=0)
+        noise = np.full(v.shape[1], np.nan)
+        ok = n >= 3
+        noise[ok] = np.nansum(d[:, ok] ** 2, axis=0) / n[ok]
+        med = np.nanmedian(noise[frac >= min_fraction]) if np.any(frac >= min_fraction) else np.nan
+        reasons = {}
+        for k, name in enumerate(self.names):
+            if frac[k] < min_fraction:
+                reasons[name] = '%.0f%% of the days in the event window, below %.0f%%' % (100 * frac[k], 100 * min_fraction)
+            elif not np.isfinite(noise[k]) or noise[k] > max_noise_ratio * med:
+                reasons[name] = 'day-to-day noise %.1f times the network median, above %g' % (noise[k] / med,
+                                                                                                max_noise_ratio)
+        out = self.select(exclude=list(reasons))
+        out.meta = dict(getattr(self, 'meta', {}) or {})
+        out.meta['event_qc'] = reasons
         return out
 
     def remove_common_mode(self, reference):

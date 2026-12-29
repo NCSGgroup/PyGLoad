@@ -27,7 +27,6 @@ Additions in this test:
 Run from any folder:  python studies/Fu2015_PNW/synthetic.py
 Results: <data root>/output/inversion_PNW_Fu2015/results.npz and summary.csv
 """
-import os
 import sys
 import time
 import warnings

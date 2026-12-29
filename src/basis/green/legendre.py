@@ -1,6 +1,4 @@
 """Legendre polynomials P_n(cos psi), used by the kernels in point_load.py and disk_load.py."""
-import pickle
-
 import numpy as np
 
 
@@ -21,11 +19,3 @@ def Legendre_polynomial(alpha, lmax: int):
         P.append(Pl)
 
     return np.array(P).T
-
-
-def demo():
-    P = Legendre_polynomial(alpha=np.ones(5000)*60, lmax=10000)
-    pass
-
-if __name__ == '__main__':
-    demo()

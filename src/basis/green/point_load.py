@@ -6,7 +6,7 @@ The basis built from these kernels (many cells, any stations, design matrix) is 
 """
 import numpy as np
 
-from src.earth.love_numbers import LoveNumber, LLN_Data, LLN_variable, Frame
+from src.earth.love_numbers import LoveNumber, LLN_variable
 from src.basis.green.legendre import Legendre_polynomial
 from src.utils.constants import EarthConstant
 
@@ -188,35 +188,9 @@ class LGF_Kummer(LGF_truncation):
         n = np.arange(N + 1)
 
         sinTheta2 = np.sin(np.deg2rad(self._residence / 2))
-        cosTheta2 = np.cos(np.deg2rad(self._residence / 2))
         item2 = 1 / (2 * sinTheta2) - 1 - k_inf * np.log(sinTheta2 + sinTheta2 ** 2)
 
-        # if len(np.shape(sinTheta)) != 0:
-        #     sinTheta = sinTheta[:, None]
-        #     cosTheta = cosTheta[:, None]
         n[0] = 1  # to avoid singularity. degree-0 does not participate in the computation.
         item = self._Pl * (self._lln.LLN[LLN_variable.k] - k_inf / n)
 
         return self._out((np.sum(item[:, 1:], axis=-1) + item2) * EarthConstant.radiusm / EarthConstant.Mass)
-
-
-def demo():
-    from src.config import FileTool
-    lln = LoveNumber().config(lmax=40000, method=LLN_Data.PREM).get_Love_number()
-
-    file = FileTool.get_input_dir('LLN/PREM-LGFs.dat')
-    theta = np.loadtxt(file, skiprows=1, usecols=0)
-
-    # load = PointLoad_theory(lln=lln).configure(residence=theta)
-    load = LGF_Kummer(lln=lln).configure(residence=theta)
-    uss = load.getVertical()
-    u = load.getVertical() * (10 ** 12) * EarthConstant.radiusm * np.deg2rad(theta)
-    v = load.getHorizental() * (10 ** 12) * EarthConstant.radiusm * np.deg2rad(theta)
-    g = load.getGeoidheight() * (10 ** 12) * EarthConstant.radiusm * np.deg2rad(theta)
-
-    # u0 = load.getVertical_exclude_d0() * (10 ** 12) * EarthConstant.radiusm * np.deg2rad(theta)
-    pass
-
-
-if __name__ == '__main__':
-    demo()

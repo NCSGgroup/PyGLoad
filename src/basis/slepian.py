@@ -250,18 +250,3 @@ class SlepianBasis(SphericalHarmonicBasis):
     def load_parameters(self, ewh, lat, lon, method='auto'):
         """x of a gridded EWH load [m]: SH analysis, then projection onto the retained Slepian functions."""
         return self.slepian_coefficients(self.sh_coefficients(ewh, lat, lon, method=method))
-
-
-def demo():
-    """Spherical cap check: Shannon number of a cap of radius 30 deg is (L+1)^2 (1 - cos 30)/2."""
-    from src.utils.geomath import GeoMathKit
-    L, res, cap = 20, 0.5, 30.
-    lat, lon = GeoMathKit.global_equal_distance_grid(res)
-    lon, lat = np.meshgrid(lon, lat)
-    sb = SlepianBasis(L).configure(mask=(lat > 90 - cap), lat=lat, lon=lon, resolution=res)
-    print('Shannon number:', sb.shannon, ' theory:', (L + 1) ** 2 * (1 - np.cos(np.deg2rad(cap))) / 2)
-    print('largest eigenvalues:', np.round(sb.beta[:5], 4))
-
-
-if __name__ == '__main__':
-    demo()

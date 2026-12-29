@@ -33,7 +33,9 @@ Step-by-step instructions are in the [installation guide](doc/installation.md).
 
 | To ... | See |
 |---|---|
+| run a first inversion in a minute | [sample data](doc/sample_data.md) and `examples/sample_pnw.py` |
 | learn the concepts and all options | [user guide](doc/user_guide.md) |
+| see where the data come from and their terms | [data sources](doc/data_sources.md) |
 | try the basis functions on small cases | [examples/](examples) |
 | invert GNSS for water storage and compare with GRACE | [studies/GNSS_GRACE/](studies/GNSS_GRACE) |
 | validate a monthly water storage product against GNSS vertical loading | [studies/GNSS_TWS_validation/](studies/GNSS_TWS_validation) |
@@ -43,11 +45,11 @@ Step-by-step instructions are in the [installation guide](doc/installation.md).
 
 | Folder | Content |
 |---|---|
-| [src/](src) | the core code, imported as `PyGLoad` |
+| [src/](src) | the core code, imported as `src` |
 | [examples/](examples) | short demonstrations |
 | [studies/](studies) | complete, reproducible studies: `China`, `Fu2015_PNW`, `GNSS_GRACE`, `GNSS_TWS_validation` |
 | [tests/](tests) | automated tests |
-| [doc/](doc) | installation guide and user guide |
+| [doc/](doc) | installation guide, user guide, sample data, data sources |
 | [installation/](installation) | environment and data-path settings |
 
 Data never live in the code folder: inputs, caches and results all go to the data folder chosen at installation.

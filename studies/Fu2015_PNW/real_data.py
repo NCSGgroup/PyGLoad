@@ -18,7 +18,6 @@ are not digitised).
 Run from any folder:  python studies/Fu2015_PNW/real_data.py
 Results: <data root>/output/inversion_PNW_Fu2015/real_results.npz and real_summary.csv
 """
-import os
 import sys
 import time
 import warnings

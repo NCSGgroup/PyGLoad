@@ -56,8 +56,8 @@ Every GNSS station has two movements that repeat every year:
 1. **Deformation**: water pushes the ground down in the wet season, and it comes up again in the dry season. **This gives the
    water storage.**
 2. **Shift** (geocentre motion): the water and air of the whole Earth move with the seasons, and with them the centre of mass
-   of the Earth. Positions are measured from there, so all stations seem to move together. **This is not water below your
-   stations and must not be in the series.**
+   of the Earth. In some reference frames (IGS20) positions are given relative to it, so all stations seem to move together.
+   **This is not water below your stations and must not be in the series.**
 
 | Your series | Deformation | Shift | What to do before the inversion |
 |---|---|---|---|
@@ -76,7 +76,8 @@ frame without it CF, centre of figure. PyGLoad inverts in CF.)
 | the shift (subtract it) | 0.8 | -0.6 | -2.0 | -2.5 | -1.9 | -0.6 | 0.5 | 1.1 | 1.1 | 1.2 | 1.4 | 1.5 |
 | after the correction: deformation (CF) | -3.3 | -3.8 | -3.3 | -2.5 | -1.6 | -0.3 | 1.6 | 3.7 | 4.9 | 4.1 | 1.7 | -1.3 |
 
-In April only half of the 5 mm is deformation. Without the correction, the other half would become water as well.
+In April only half of the 5 mm is deformation. Without the correction, the other half would become water as well. (The deformation
+comes from water near and far; the part from outside your region is removed later, see 9.3.)
 
 ### Common questions
 
@@ -799,8 +800,9 @@ It is projected on the station at latitude B and longitude L and subtracted from
     north = -X sin B cos L - Y sin B sin L + Z cos B
     east  = -X sin L       + Y cos L
 
-Example: 45 N, 120 W on 1 January: X, Y, Z = -0.82, -2.88, -1.07 mm; up 1.29, north -2.81, east 0.73 mm. Monthly means use the
-average of the wave over the month, and the mean and trend are removed as for the series. The numbers belong to ITRF2020, not to
+Example: 45 N, 120 W on 1 January of any year: X, Y, Z = -0.82, -2.88, -1.07 mm; up 1.29, north -2.81, east 0.73 mm. This is CF
+relative to CM, so it is subtracted. Monthly means use the average of the wave over the month (A1 times 0.989, A2 times 0.955,
+that is, sin(x)/x with x = pi/12 and pi/6), and the mean and trend are removed as for the series. The numbers belong to ITRF2020, not to
 NGL: they apply to every series that was aligned with the ITRF2020 seasonal motions relative to CM. The translation equals
 NGL's CM:CF files (`loadpredictions/cmcf`) to 0.003 mm and is available for every station and epoch, so no file has to be
 downloaded.

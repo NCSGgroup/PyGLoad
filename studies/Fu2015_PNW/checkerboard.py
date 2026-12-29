@@ -8,12 +8,13 @@ noise 1 mm vertical and 0.33 mm horizontal (seed 7). Cells are regularised by cu
 damping (option: the cells' curvature penalty, S^T R S); the regularisation parameter by GCV.
 
 Cases: D-LGF 0.25 deg, U and U+N+E; Slepian L = 240 (below 180/s = 271 for the whole network), U and U+N+E; Slepian
-L = 480 (above the limits), U. Scores over Washington and Oregon, west and east of 121 W.
+L = 480 (above the limits), U; cluster disks (CD-LGF, 0.125-deg sub-disks) and point masses with Love numbers to the Nyquist
+degree of the cells (720) and to degree 13 000 (aliased), U and U+N+E. Scores over Washington and Oregon, west and east of 121 W.
 
 The configuration checks are reported too: station spacing s, the degree limit 180/s, and the share of the network
 area farther than one cell from any station.
 
-Run from any folder:  python studies/Fu2015_PNW/checkerboard.py [curvature]   (about 2 min; the L = 480 case needs about 4 GB of memory)
+Run from any folder:  python studies/Fu2015_PNW/checkerboard.py [curvature]   (about 12 min, mostly the point masses to degree 13 000; the L = 480 case needs about 4 GB)
                       python studies/Fu2015_PNW/checkerboard.py example       (the monthly example's configuration; needs
                                                                                the dataset of studies/GNSS_GRACE, region PNW)
 Results: <data root>/output/inversion_PNW_Fu2015/checkerboard.npz and checkerboard.csv
@@ -43,7 +44,13 @@ REG = 'damping'         # Slepian regulariser: 'damping' (identity on the coeffi
                         # does most of the work) or 'curvature' (the cells' roughness penalty on the EWH, S^T R S)
 UNE = (Displacement.Vertical, Displacement.North, Displacement.East)
 CASES = [('D-LGF 0.25', None, 'U'), ('D-LGF 0.25', None, 'UNE'), ('Slepian L=240', 240, 'U'),
-         ('Slepian L=240', 240, 'UNE'), ('Slepian L=480', 480, 'U')]
+         ('Slepian L=240', 240, 'UNE'), ('Slepian L=480', 480, 'U'),
+         ('CD-LGF 0.125', None, 'U'), ('CD-LGF 0.125', None, 'UNE'),
+         ('Point masses N=720', None, 'U'), ('Point masses N=720', None, 'UNE'),
+         ('Point masses N=13000', None, 'U'), ('Point masses N=13000', None, 'UNE')]
+# other cell bases: kernel, options, degree of the Love numbers (point masses: 180/0.25 = 720 is correct, 13 000 is aliased)
+CELLS = {'CD-LGF 0.125': ('cluster_disk', dict(subgrid=0.125), 13000), 'Point masses N=720': ('point_mass', {}, 720),
+         'Point masses N=13000': ('point_mass', {}, 13000)}
 
 
 def coverage(slat, slon, cell):
@@ -87,7 +94,12 @@ def run(lmax_list=(240, 480)):
         t = time.time()
         cs = (Displacement.Vertical,) if comps == 'U' else UNE
         if L is None:
-            A = {c: G[c] for c in cs}
+            if name in CELLS:
+                kernel, opts, n = CELLS[name]
+                other = GreenFunctionBasis.from_grid(lat1, lon1, RES, mask=land, kernel=kernel, **opts)
+                A = {c: other.design_matrix(slat, slon, lln[n], c) for c in cs}
+            else:
+                A = {c: G[c] for c in cs}
             S, Rx = None, R
         else:
             sb = SlepianBasis(L).configure(land.astype(float), la2, lo2, RES, method='svd').truncate(shannon=True)

@@ -575,10 +575,15 @@ The conditions of each basis:
 | Basis | Set by the load grid (spacing D; Yang et al., 2025) | If violated | Set by the stations (spacing s, Section 9.2) |
 |---|---|---|---|
 | Spherical harmonics | degree L = 180/D | higher: aliasing; lower: over-smoothing | L <= 180/s |
-| Point masses | Love numbers to N = 180/D | higher: aliasing, strongest in the horizontal; lower: over-smoothing | cell coverage |
-| D-LGF | disk area = cell area at each latitude; N >= max(720/radius, 10 000); small cells | truncation and near-field errors | cell coverage |
-| CD-LGF | sub-disks of 0.1-0.2 deg; N for the sub-disk (12 800 for 0.1 deg) | as D-LGF | cell coverage |
-| Slepian functions | L <= 90/D on the grid of the region; number of functions (Shannon number) | inaccurate functions, artefacts; truncation error | L <= 180/s |
+| Point masses | Love numbers to N = 180/D | higher: aliasing; lower: over-smoothing | cell coverage |
+| D-LGF | disk area = cell area at each latitude; N >= max(720/radius, 10 000); cells not coarser than 0.5 deg | over-smoothing | cell coverage |
+| CD-LGF | sub-disks of 0.2 deg or finer, ideally 0.1 deg; N for the sub-disk (12 800 for 0.1 deg at the equator) | over-smoothing | cell coverage |
+| Slepian functions | degree L = 180/D; number of functions from the concentration (beta > 0.1 or 0.01) or the Shannon number | aliasing or over-smoothing; approximation error | L <= 180/s; region on a grid of 90/L degrees or finer |
+
+The last column is new in PyGLoad and not part of Yang et al. (2025). These conditions avoid *artificial* errors. Each basis also has a
+*native* error, which no configuration removes: signal loss and the Gibbs effect for spherical harmonics, point masses and
+Slepian functions when the load is uniform over the cells, and the geometry mismatch between disk and cell for the D-LGF, which grows with
+the cell (use the CD-LGF for cells coarser than 0.5 degree).
 
 Following Yang et al. (2025), first decide what a grid value represents:
 
@@ -586,7 +591,7 @@ Following Yang et al. (2025), first decide what a grid value represents:
 |---|---|---|---|
 | I. block mean | reanalysis, hydrological models | spherical harmonics (global); finite LGF (regional) | Nmax = 180/res |
 | II. point value | in-situ gauges | infinite LGF (not implemented in PyGLoad) | |
-| III. uniform value per cell (mascon) | GRACE mascons, constrained GNSS inversion | CD-LGF (sub-grid 0.1-0.2 deg); D-LGF only for cells <= ~0.1 deg | N >= max(720/radius, 10 000) |
+| III. uniform value per cell (mascon) | GRACE mascons, constrained GNSS inversion | CD-LGF (sub-grid 0.1-0.2 deg); D-LGF equivalent for cells <= ~0.1 deg, acceptable up to 0.5 deg | N >= max(720/radius, 10 000) |
 
 Slepian functions are a regional alternative to spherical harmonics; their truncation (Lc) adds an approximation
 error of several millimetres for vertical displacement (Sect. 8.3).

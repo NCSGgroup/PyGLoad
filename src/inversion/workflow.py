@@ -46,8 +46,8 @@ def distance_to_network(lat, lon):
 
 def recommend_configuration(lat, lon, resolution=None, subgrid=None):
     """
-    Theoretically reasonable settings of the bases for a station network (rules of Yang et al., 2025, and the coverage
-    of the network). It is a starting point for the user, not a constraint: MonthlyInversion only warns.
+    Theoretically reasonable settings of the bases for a station network (rules of Yang et al., 2025, for the load grid; coverage
+    of the network and grid of the Slepian region: PyGLoad). It is a starting point for the user, not a constraint: MonthlyInversion only warns.
     :param lat, lon: stations [degree]
     :param resolution: cell size the user has in mind [degree]; default: the finest size the network supports
     :param subgrid: size of the sub-disks of the cluster disks (CD-LGF) [degree]; default: one disk per cell
@@ -125,8 +125,7 @@ class MonthlyInversion:
 
     def _check_resolution(self):
         """
-        Warn when the basis resolves finer than the station network (the data fit does not reveal this; Yang et al.,
-        2025). The network is described by its coverage: d = distance from each point of a 0.1-deg grid over the
+        Warn when the basis resolves finer than the station network (the data fit does not reveal this). The network is described by its coverage: d = distance from each point of a 0.1-deg grid over the
         stations' bounding box to the nearest station, and the spacing s = 2.5 median(d) [deg] (exact for a square grid of
         stations; robust to clustering,
         unlike the nearest-neighbour distance between stations).
@@ -147,8 +146,7 @@ class MonthlyInversion:
         lmax = getattr(self.basis, 'lmax', None)
         if lmax is not None and s > 0 and lmax > 180.0 / s:
             warnings.warn('basis degree L=%d exceeds 180/s = %d for the station spacing s = %.2f deg: the network '
-                          'cannot resolve it, and the result can show artefacts with an equally good data fit '
-                          '(Yang et al., 2025)' % (lmax, int(180.0 / s), s))
+                          'cannot resolve it, and the result can show artefacts with an equally good data fit' % (lmax, int(180.0 / s), s))
         res = getattr(self.basis, 'resolution', None)
         if lmax is None and res:
             frac = float(np.mean(d > res))

@@ -155,6 +155,12 @@ class SphericalHarmonicBasis(Basis):
         """SH coefficient vector(s) of a gridded EWH load [m] (analysis as in Harmonic.analysis, SaGEA-style)."""
         from src.basis.spherical_harmonic.harmonic import Harmonic
         ewh = np.asarray(ewh, dtype=float)
+        d_lat = np.abs(np.diff(np.unique(np.asarray(lat, dtype=float))))
+        if d_lat.size and self.lmax > 180.0 / d_lat.min() * (1 + 1e-6):
+            import warnings
+            warnings.warn('spherical harmonics to L=%d exceed 180/resolution = %d, the Nyquist degree of the %g-degree '
+                          'load grid: higher degrees are aliased, not resolved'
+                          % (self.lmax, int(180.0 / d_lat.min() + 1e-6), d_lat.min()))
         cqlm, sqlm = Harmonic(np.asarray(lat), np.asarray(lon), self.lmax, option=1).analysis(ewh, method=method)
         vec = self.cs2d_to_vec(cqlm, sqlm)
         return vec[0] if ewh.ndim == 2 and vec.ndim == 2 else vec

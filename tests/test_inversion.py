@@ -120,3 +120,52 @@ def test_running_mean_of_an_inversion_result():
                         components=('U',))
     m = r.running_mean(3)
     assert np.allclose(m.x[1:-1, 0], x[1:-1, 0]) and m.x[0, 0] == 0.5 and m.meta['running_mean'] == 3
+
+
+def test_inversion_warns_when_stations_lie_outside_the_cells():
+    import warnings
+    from src.inversion.workflow import MonthlyInversion
+    from src.preprocessing import GNSSDataset
+
+    class Cells:                               # 1-degree cells over 40-46 N, 120-114 W
+        n_param, resolution = 4, 1.0
+        lat, lon = [g.ravel() for g in np.meshgrid(np.arange(40.5, 46), np.arange(-119.5, -114))]
+
+        def design_matrix(self, lat, lon, lln, obs):
+            return np.ones((len(lat), self.n_param))
+
+    def network(lat, lon):
+        n = len(lat)
+        return GNSSDataset(list(map(str, range(n))), np.array(lat), np.array(lon), ['2020-01'],
+                           {'U': np.zeros((1, n))}, {'U': np.full((1, n), 1e-3)}, ('U',), ('2020-01', '2020-01'))
+
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter('always')
+        MonthlyInversion(Cells(), None, network([41.0, 43.0, 46.0], [-119.0, -117.0, -114.0]))      # 46 N: cell edge
+        assert not [x for x in w if 'outside the cells' in str(x.message)]
+        inv = MonthlyInversion(Cells(), None, network([41.0, 43.0, 49.0], [-119.0, -117.0, -115.0]))
+        assert [x for x in w if 'outside the cells' in str(x.message)]
+    assert list(inv.stations_outside) == [2]
+
+
+def test_sh_analysis_warns_beyond_the_nyquist_degree_of_the_load_grid():
+    import warnings
+    from src.basis.spherical_harmonic.sh_basis import SphericalHarmonicBasis
+    lat, lon = GeoMathKit.global_equal_distance_grid(10.0)
+    ewh = np.ones((len(lat), len(lon)))
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter('always')
+        SphericalHarmonicBasis(18).load_parameters(ewh, lat, lon)                  # 180/10: allowed
+        assert not [x for x in w if 'Nyquist' in str(x.message)]
+        SphericalHarmonicBasis(20).load_parameters(ewh, lat, lon)
+        assert [x for x in w if 'Nyquist' in str(x.message)]
+
+
+def test_recommended_configuration_passes_the_checks():
+    from src.inversion.workflow import recommend_configuration
+    lat, lon = [g.ravel() for g in np.meshgrid(np.arange(-3, 4, 1.0), np.arange(0, 7, 1.0))]         # 1-degree spacing
+    c = recommend_configuration(lat, lon)
+    assert 0.75 < c['station_spacing'] < 1.15 and c['lmax'] == int(180 / c['station_spacing'])
+    assert c['region_grid'] == 90 / c['lmax'] and 0.3 < c['min_resolution'] < 0.8
+    assert c['love_lmax'] == 10000                                        # large disks: the lower bound of Eq. 24
+    assert recommend_configuration(lat, lon, resolution=0.5, subgrid=0.05)['love_lmax'] > 25000

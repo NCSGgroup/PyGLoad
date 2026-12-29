@@ -30,7 +30,7 @@ from src.forward.model import ForwardModel
 from src.inversion.solver import RegularizedLeastSquares
 from src.inversion import regularization
 from src.preprocessing import GNSSNetwork, GNSSDataset, read_tenv3, read_ngl_steps
-from src.inversion.workflow import MonthlyInversion, InversionResult
+from src.inversion.workflow import MonthlyInversion, InversionResult, recommend_configuration
 from src.observations.grace import Mascon
 
 __all__ = ['FileTool', 'Displacement', 'LLN_Data', 'LLN_variable', 'Frame', 'EarthConstant', 'LoveNumber', 'Basis',

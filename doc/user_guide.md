@@ -367,7 +367,8 @@ Templates for the 0.1 deg sub-grid need lmax >= ~12 800 at the equator (Eq. 24),
 ### 6.6 Slepian functions
 
 Band-limited functions concentrated in a region (Sect. 8 of the paper). Built from any 0/1 (or fractional) mask on a
-regular grid; use a mask clearly finer than 180/L degrees.
+regular grid of at most 90/L degrees (the construction integrates products of two harmonics, which reach degree 2L;
+`configure` warns otherwise).
 
 ```python
 from src.basis.slepian import SlepianBasis
@@ -577,6 +578,30 @@ stats = compare(res.months, s, g.months, g.regional_series(glat, glon, inside)) 
 The design matrix is computed once; months with the same stations share one decomposition, so a 15-year series
 takes seconds. Any basis works. The whole chain, with settings in one file, is `studies/GNSS_GRACE/`
 (`download.py` once, then `run.py`).
+
+**Recommended configuration.** The data fit does not reveal an unsuitable basis, so ask for a theoretically reasonable
+starting point before the inversion (rules of Yang et al., 2025, combined with the coverage of the network):
+
+```python
+from src.inversion.workflow import recommend_configuration
+recommend_configuration(ds.lat, ds.lon)                                 # the 508 stations of the sample data
+# station_spacing 0.48, lmax 373, region_grid 0.24, min_resolution 0.30, resolution 0.30, love_lmax 10000
+recommend_configuration(ds.lat, ds.lon, resolution=0.5, subgrid=0.125)  # love_lmax 12719 for these cluster disks
+```
+
+| Key | Meaning |
+|---|---|
+| `station_spacing` | s = 2.5 x the median distance from the points of the network's bounding box to the nearest station [deg] |
+| `lmax` | highest degree the stations resolve, 180/s, for spherical harmonics and Slepian functions |
+| `region_grid` | coarsest grid that may define the Slepian region at that degree, 90/lmax [deg] |
+| `min_resolution` | smallest cell for which 75 % of the network area lies within one cell of a station [deg] |
+| `love_lmax` | Love-number degree required by the smallest disk of size `resolution` or `subgrid` |
+
+It is a recommendation; the choice is yours. PyGLoad only warns, and continues, when the Love numbers are too short for
+the disks, a degree exceeds 180/s (stations), 180/resolution (load grid, spherical harmonics) or 90/resolution (region
+grid, Slepian), more than 25 % of the network area lies farther than one cell from a station, or stations lie outside the
+cells (`inv.stations_outside` gives their indices). Extend the cells 1-2 degrees beyond the network and confirm the
+choice with a checkerboard test.
 
 **Formal uncertainty.** `inv.regional_sigma(res, glat, glon, inside)` gives the 1-sigma of the regional mean of each
 epoch: the data noise propagated through the regularised solution and scaled by the a-posteriori unit weight. It

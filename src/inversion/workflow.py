@@ -28,6 +28,48 @@ from src.inversion.solver import RegularizedLeastSquares
 _OBS = {'U': Displacement.Vertical, 'N': Displacement.North, 'E': Displacement.East}
 
 
+def distance_to_network(lat, lon):
+    """distance [deg] from each point of a 0.1-deg grid over the stations' bounding box to the nearest station"""
+    lat, lon = np.asarray(lat, float), np.asarray(lon, float)
+    g1 = np.arange(lat.min(), lat.max() + 1e-9, 0.1)
+    g2 = np.arange(lon.min(), lon.max() + 1e-9, 0.1)
+    G2, G1 = np.meshgrid(g2, g1)
+    p, q = np.radians(G1.ravel()), np.radians(G2.ravel())
+    x, y = np.radians(lat), np.radians(lon)
+    d = np.full(p.size, np.inf)
+    for b in range(0, p.size, 20000):                       # blocks keep memory small for large networks
+        c = (np.sin(p[b:b + 20000])[:, None] * np.sin(x)[None, :] + np.cos(p[b:b + 20000])[:, None]
+             * np.cos(x)[None, :] * np.cos(y[None, :] - q[b:b + 20000][:, None]))
+        d[b:b + 20000] = np.degrees(np.arccos(np.clip(c.max(axis=1), -1, 1)))
+    return d
+
+
+def recommend_configuration(lat, lon, resolution=None, subgrid=None):
+    """
+    Theoretically reasonable settings of the bases for a station network (rules of Yang et al., 2025, and the coverage
+    of the network). It is a starting point for the user, not a constraint: MonthlyInversion only warns.
+    :param lat, lon: stations [degree]
+    :param resolution: cell size the user has in mind [degree]; default: the finest size the network supports
+    :param subgrid: size of the sub-disks of the cluster disks (CD-LGF) [degree]; default: one disk per cell
+    :return: dict with
+        station_spacing   s = 2.5 x the median distance to the nearest station [deg]
+        lmax              highest degree for spherical harmonics and Slepian functions, 180/s
+        region_grid       coarsest grid that may define the Slepian region at that degree, 90/lmax [deg]
+        min_resolution    smallest cell for which 75% of the area lies within one cell of a station [deg]
+        resolution        cell size used for the next entry [deg]
+        love_lmax         Love-number degree required by the smallest disk (Eq. 24)
+    """
+    from src.basis.green.kernel_disk import DiskLoad
+    d = distance_to_network(lat, lon)
+    s = 2.5 * float(np.median(d))
+    lmax = int(180.0 / s)
+    finest = float(np.percentile(d, 75))
+    res = finest if resolution is None else float(resolution)
+    radius = (subgrid or res) * np.sqrt(np.cos(np.radians(np.abs(np.asarray(lat, float)).max())) / np.pi)
+    return dict(station_spacing=s, lmax=lmax, region_grid=90.0 / lmax, min_resolution=finest, resolution=res,
+                love_lmax=DiskLoad.required_lmax(radius))
+
+
 class MonthlyInversion:
 
     def __init__(self, basis, lln, dataset, components=None, R=None, weights='station', sigma_floor=1e-4,
@@ -89,20 +131,14 @@ class MonthlyInversion:
           spectral bases (spherical harmonics, Slepian): warn if L > 180/s
           Green's-function cells: warn if more than 25% of the network area lies farther than one cell size from any
           station (cells there are constrained by regularisation only)
+          Green's-function cells: warn if stations lie outside the cells (farther than 1.5 cells from any cell centre);
+          their signal would be forced into the nearest cells
         """
         lat, lon = np.asarray(self.ds.lat, float), np.asarray(self.ds.lon, float)
         if lat.size < 2:
             return
-        g1 = np.arange(lat.min(), lat.max() + 1e-9, 0.1)
-        g2 = np.arange(lon.min(), lon.max() + 1e-9, 0.1)
-        G2, G1 = np.meshgrid(g2, g1)
-        p, q = np.radians(G1.ravel()), np.radians(G2.ravel())
         x, y = np.radians(lat), np.radians(lon)
-        d = np.full(p.size, np.inf)
-        for b in range(0, p.size, 20000):                       # blocks keep memory small for large networks
-            c = (np.sin(p[b:b + 20000])[:, None] * np.sin(x)[None, :] + np.cos(p[b:b + 20000])[:, None]
-                 * np.cos(x)[None, :] * np.cos(y[None, :] - q[b:b + 20000][:, None]))
-            d[b:b + 20000] = np.degrees(np.arccos(np.clip(c.max(axis=1), -1, 1)))
+        d = distance_to_network(lat, lon)
         s = 2.5 * float(np.median(d))
         self.station_spacing = s
         import warnings
@@ -119,6 +155,16 @@ class MonthlyInversion:
                 warnings.warn('%.0f%% of the network area lies farther than one cell (%.2f deg) from any station: '
                               'cells there are constrained only by regularisation; consider larger cells (station '
                               'spacing s = %.2f deg)' % (100 * frac, res, s))
+        if lmax is None and res and getattr(self.basis, 'lat', None) is not None:
+            cla, clo = np.radians(np.asarray(self.basis.lat, float)), np.radians(np.asarray(self.basis.lon, float))
+            c = (np.sin(x)[:, None] * np.sin(cla)[None, :] + np.cos(x)[:, None] * np.cos(cla)[None, :]
+                 * np.cos(y[:, None] - clo[None, :])).max(axis=1)
+            outside = np.degrees(np.arccos(np.clip(c, -1, 1))) > 1.5 * res
+            self.stations_outside = np.flatnonzero(outside)
+            if outside.any():
+                warnings.warn('%d of %d stations lie outside the cells (farther than 1.5 cells from any cell centre): '
+                              'extend the cells beyond the network or drop these stations'
+                              % (outside.sum(), outside.size))
 
     def _limit(self):
         if self.threads is None or threadpool_limits is None:

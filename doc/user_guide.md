@@ -47,29 +47,72 @@
 ## Read first: the reference frame of your GNSS data
 
 Water storage from GNSS is only as good as the correction of the series. The most common mistake is not in the inversion but
-before it: series and Love numbers in different frames.
+before it: a movement that is not caused by water is left in the series and is turned into water.
 
-**Two motions.** Water, ocean and atmosphere (1) deform the ground near a station, and (2) shift the centre of mass of the
-whole Earth system (CM) relative to the centre of figure of its surface (CF). In a CM frame every station moves by the shift,
-also where the ground does not deform. Only the deformation tells something about the water below the network. PyGLoad
-therefore inverts displacements in CF with CF Love numbers, and the shift must be removed first.
+### In short
 
-**The question is not what the Earth did, but what is in your series.** The shift enters the series when the daily network is
-aligned to a reference frame, and exactly the same shift must be taken out again.
+Every GNSS station has two movements that repeat every year:
+
+1. **Deformation**: water pushes the ground down in the wet season, and it comes up again in the dry season. **This gives the
+   water storage.**
+2. **Shift** (geocentre motion): the water and air of the whole Earth move with the seasons, and with them the centre of mass
+   of the Earth. Positions are measured from there, so all stations seem to move together. **This is not water below your
+   stations and must not be in the series.**
+
+| Your series | Deformation | Shift | What to do before the inversion |
+|---|---|---|---|
+| NGL, IGS20 | in the series | **in the series** | subtract the shift: `cm_to_cf(dataset)` |
+| IGS14 and older | in the series | already gone | nothing |
+
+It is like weighing rice. IGS14 gives you the rice; IGS20 gives you the rice in its bag, and you have to subtract the weight of
+the bag. Both can be used for water storage, but not in the same way. (The frame with the shift is called CM, centre of mass; the
+frame without it CF, centre of figure. PyGLoad inverts in CF.)
+
+**Example.** Yearly up motion of station P395 on the Oregon coast (NGL IGS20, atmosphere and ocean removed), in mm:
+
+| | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| before the correction (CM) | -2.5 | -4.4 | -5.2 | -5.0 | -3.5 | -1.0 | 2.1 | 4.8 | 6.0 | 5.3 | 3.1 | 0.2 |
+| the shift (subtract it) | 0.8 | -0.6 | -2.0 | -2.5 | -1.9 | -0.6 | 0.5 | 1.1 | 1.1 | 1.2 | 1.4 | 1.5 |
+| after the correction: deformation (CF) | -3.3 | -3.8 | -3.3 | -2.5 | -1.6 | -0.3 | 1.6 | 3.7 | 4.9 | 4.1 | 1.7 | -1.3 |
+
+In April only half of the 5 mm is deformation. Without the correction, the other half would become water as well.
+
+### Common questions
+
+**What does "yearly" mean? Is the shift not removed every day?** It is. Yearly means that the movement repeats every year, not that
+there is one value per year. The shift is a smooth curve with a value for every day, and the value of each day is subtracted.
+
+**The real shift also changes irregularly from day to day. Where is that part?** It is not in the series any more. Every day the
+provider moves the whole network so that it fits the reference frame, which takes the shift of that day out. A reference frame
+is like a timetable that says where certain stations should be on each date. The timetable of ITRF2020 contains the yearly shift, so
+fitting the network to it puts this smooth curve back in, and only this curve. The timetable of ITRF2014 does not contain it.
+
+**So stations in ITRF2014 have no yearly motion?** They have. Only the timetable does not mention it. The yearly deformation of
+your stations is in the series in both cases.
+
+**Then the correction must be the curve that was put in?** Yes. The question is not how the Earth moved, but what is in your
+series. The geocentre motion from GRACE is a valid estimate of the Earth's motion, but it is not the curve in the NGL series, and
+the difference between the two would stay in your data.
+
+**Is IGS20 in the name enough to know?** No. It depends on how the provider aligned the network:
 
 | Your series | What they carry | What to do |
 |---|---|---|
-| NGL, IGS20 (ITRF2020) | the seasonal (annual and semi-annual) translation of ITRF2020, because JPL's transformation parameters use the ITRF2020 seasonal station motions (Bogusz et al., 2025); no day-to-day geocentre motion | `cm_to_cf(dataset)`: subtracts this translation, as NGL's CM:CF files do |
-| ITRF2014 / IGS14 and older (e.g. NGL IGS14) | no seasonal translation: CF at seasonal periods, CM only in the long term | no conversion (NGL's IGS14 series have annual errors of about 1 mm from their alignment; prefer IGS20) |
-| series already converted by the provider | nothing | no conversion |
-| other alignments, regional networks, positions without alignment | depends on the processing | read the documentation and make the check below |
+| NGL, IGS20 (ITRF2020) | the seasonal (annual and semi-annual) shift of ITRF2020, because JPL's transformation parameters use the ITRF2020 seasonal station motions (Bogusz et al., 2025); no day-to-day geocentre motion | `cm_to_cf(dataset)`: subtracts it, as NGL's CM:CF files do |
+| IGS20 from another provider | the same shift only if the alignment used the ITRF2020 seasonal station motions relative to CM; none if it used those relative to CF or no seasonal motions | do not assume that it is like NGL: read the documentation and make the check below |
+| ITRF2014 / IGS14 and older (e.g. NGL IGS14) | no shift | no conversion (NGL's IGS14 series have annual errors of about 1 mm from their alignment; prefer IGS20) |
+| series already converted by the provider | no shift | no conversion |
+| regional networks, or positions without alignment | depends on the processing; possibly the real day-to-day shift | read the documentation and make the check below |
+
+### Two more rules
 
 **Load predictions (NTAL, NTOL).** Subtract them in **CF**. The CM version also contains the day-to-day geocentre motion of the
 atmosphere and ocean, which aligned series do not contain. For 447 NGL stations the CM version of NTAL raised the day-to-day
 scatter of the network in the north component from 0.9 to 1.6 mm. Make sure that the provider has not removed the loads already.
 
-**Do not mix sources.** The seasonal geocentre motion from GRACE is a valid estimate of the Earth's motion, but it is not the one
-in the NGL series. The annual motion of the same 447 stations (southern USA and Mexico, 2012-2021, network median):
+**Do not mix sources.** Subtract the shift that is in the series, not another estimate of it. The annual motion of the
+same 447 stations (southern USA and Mexico, 2012-2021, network median):
 
 | | expected from water (GRACE, CF) | after subtracting GRACE degree 1 | after subtracting ITRF2020 |
 |---|---|---|---|
@@ -77,7 +120,9 @@ in the NGL series. The annual motion of the same 447 stations (southern USA and 
 | up | 2.24 mm | 1.82 mm | 2.24 mm |
 | east | 0.23 mm | 1.12 mm | 0.45 mm |
 
-**Check your own data.** Compare the annual motion of the network median with the one that the water should cause. The horizontal
+### Check your own data
+
+Compare the annual motion of the network median with the one that the water should cause. The horizontal
 components are the best test, because loading moves them little: a common annual motion of 2-4 mm is a frame problem, not water.
 
 ```python
@@ -94,6 +139,7 @@ def annual(epochs, x):                                    # amplitude [mm] and d
 
 lln = pgl.LoveNumber().config(lmax=13000, method=pgl.LLN_Data.Wang).get_Love_number()
 lln.convert(pgl.Frame.CF)
+# dataset: your GNSSDataset (section 9.1), NTAL and NTOL removed, not yet converted
 mascon = Mascon.read('<global mascon file>').anomalies(('2012-01', '2021-12'))
 for name, ds in (('as they are', dataset), ('ITRF2020 translation removed', cm_to_cf(dataset))):
     for c in ('N', 'E', 'U'):
@@ -737,9 +783,27 @@ the process of `studies/GNSS_GRACE` for the NGL IGS20 series:
 | 5 | degree-1 Love numbers to CF: h1, l1 and k1 minus (h1 + 2 l1)/3 (Blewitt, 2003); higher degrees do not depend on the frame | `LoveNumber.convert(Frame.CF)` |
 | 6 | far field and inversion with these Love numbers | `remove_far_field`, `MonthlyInversion` |
 
-The translation is computed from Table 3 of Altamimi et al. (2023): annual amplitudes 1.23, 3.48 and 2.76 mm in X, Y and Z,
-semi-annual 0.49, 0.22 and 1.19 mm. It equals NGL's CM:CF files (`loadpredictions/cmcf`) to 0.003 mm and is available for every
-station and epoch, so no file has to be downloaded.
+The translation is the motion of CF relative to CM given by ITRF2020 (Altamimi et al., 2023, Table 3), for each axis
+
+    T(t) = A1 cos(2 pi t - phi1) + A2 cos(4 pi t - phi2),      t in years
+
+| Axis | A1 [mm] | phi1 [deg] | A2 [mm] | phi2 [deg] |
+|---|---|---|---|---|
+| X | 1.23 | -123.2 | 0.49 | 107.2 |
+| Y | 3.48 | 152.9 | 0.22 | 1.6 |
+| Z | 2.76 | -139.5 | 1.19 | 30.5 |
+
+It is projected on the station at latitude B and longitude L and subtracted from the series:
+
+    up    =  X cos B cos L + Y cos B sin L + Z sin B
+    north = -X sin B cos L - Y sin B sin L + Z cos B
+    east  = -X sin L       + Y cos L
+
+Example: 45 N, 120 W on 1 January: X, Y, Z = -0.82, -2.88, -1.07 mm; up 1.29, north -2.81, east 0.73 mm. Monthly means use the
+average of the wave over the month, and the mean and trend are removed as for the series. The numbers belong to ITRF2020, not to
+NGL: they apply to every series that was aligned with the ITRF2020 seasonal motions relative to CM. The translation equals
+NGL's CM:CF files (`loadpredictions/cmcf`) to 0.003 mm and is available for every station and epoch, so no file has to be
+downloaded.
 
 Settings in `config.py`:
 

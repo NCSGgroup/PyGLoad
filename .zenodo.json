@@ -1,5 +1,5 @@
 {
-  "title": "PyGLoad: an open-source Python toolbox for GNSS loading modelling and terrestrial water storage inversion",
+  "title": "PyGLoad: terrestrial water storage from GNSS loading with interchangeable and verified basis functions",
   "upload_type": "software",
   "description": "PyGLoad models the Earth's elastic deformation under surface loads and inverts GNSS displacements for terrestrial water storage. Spherical harmonics, point masses, disk-load and clustered disk-load Green's functions and Slepian functions share one design-matrix interface with the load Love numbers of several Earth models. The toolbox covers the chain from Nevada Geodetic Laboratory time series to water storage: preprocessing, non-tidal loading and reference-frame corrections, removal of the far-field load (from GRACE or a hydrological model), regularised monthly or daily inversion of vertical and horizontal displacements with formal uncertainties, and comparison with GRACE and hydrological models.",
   "creators": [

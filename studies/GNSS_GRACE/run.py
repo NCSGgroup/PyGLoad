@@ -40,6 +40,19 @@ def reference_ring():
                                      C['start'], C['end'], C['min_years'])
 
 
+def load_frame():
+    """
+    Frame in which NTAL and NTOL are subtracted: C['load_frame'], or if None the one that leaves no geocentre motion
+    behind. A prediction in CM removes the geocentre motion its own load causes; cm_to_cf removes the rest:
+        'grace'  the mascons hold land water and ocean, not the atmosphere over land  -> NTAL in CM, NTOL in CF
+        'ngl'    the translation holds the total geocentre motion                     -> both in CF
+        False    no conversion follows                                               -> both in CM
+    """
+    if C.get('load_frame'):
+        return C['load_frame']
+    return {'grace': {'NTAL': 'cm', 'NTOL': 'cf'}, 'ngl': 'cf'}.get(C.get('cm_to_cf'), 'cm')
+
+
 def preprocess(out):
     src = FileTool.get_input_dir('gnss/NGL')
     files = sorted((src / 'tenv3').glob('*.tenv3'))
@@ -65,10 +78,10 @@ def preprocess(out):
     if C.get('load_models') or frame == 'ngl':
         corrections = ngl.load_corrections(src / 'loadpred', net.names(), C.get('load_models') or (),
                                            cmcf_folder=src / 'loadpred_cmcf' if frame == 'ngl' else None,
-                                           frame=C.get('load_frame', 'cf'))
+                                           frame=load_frame())
         parts = list(C.get('load_models') or ()) + (['CM->CF (NGL)'] if frame == 'ngl' else [])
         print('corrections (%s; load predictions %s) for %d of %d stations'
-              % ('+'.join(parts), C.get('load_frame', 'cf'), len(corrections), len(net.names())))
+              % ('+'.join(parts), load_frame(), len(corrections), len(net.names())))
     net.clean(steps=steps, period=(decyear(C['start']), decyear(C['end']) + 1 / 12), min_years=C['min_years'],
               corrections=corrections)
     net.daily() if C.get('step') == 'day' else net.monthly()

@@ -333,3 +333,22 @@ def test_event_qc_keeps_loaded_stations_and_rejects_gaps_and_noise():
     assert '0' in out.names
     assert set(out.meta['event_qc']) == {'1', '2'}
     assert len(out.names) == n - 2 and out.values['U'].shape == (nd, n - 2)
+
+
+def test_study_load_frame_follows_the_geocentre_option(monkeypatch):
+    """studies/GNSS_GRACE: NTAL and NTOL are subtracted in the frame that leaves no geocentre motion behind"""
+    import importlib, sys
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'studies' / 'GNSS_GRACE'))
+    monkeypatch.delenv('GNSS_GRACE_LOAD_FRAME', raising=False)
+    for m in ('config', 'run'):
+        sys.modules.pop(m, None)
+    run = importlib.import_module('run')
+    want = {'grace': {'NTAL': 'cm', 'NTOL': 'cf'}, 'ngl': 'cf', False: 'cm'}
+    for option, frame in want.items():
+        monkeypatch.setitem(run.C, 'cm_to_cf', option)
+        assert run.load_frame() == frame
+    monkeypatch.setitem(run.C, 'load_frame', 'cf')                       # an explicit choice wins
+    assert run.load_frame() == 'cf'
+    for m in ('config', 'run'):
+        sys.modules.pop(m, None)

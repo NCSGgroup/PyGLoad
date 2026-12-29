@@ -33,17 +33,16 @@ OVERRIDES = {
 }
 _region = os.environ.get('GNSS_GRACE_REGION', 'PNW')
 _components = os.environ.get('GNSS_GRACE_COMPONENTS', 'U')         # 'U' or 'UNE'
-# frame of the NTAL/NTOL predictions: 'cf' (as NGL's old combined files; all results so far), 'cm', or 'mixed' (NTAL in
-# CM, NTOL in CF: the ocean mascons hold the ocean bottom pressure, so the GRACE geocentre motion already contains the
-# ocean's degree 1 but not that of the atmosphere over land)
-_load_frame = os.environ.get('GNSS_GRACE_LOAD_FRAME', 'cf')
+# frame of the NTAL/NTOL predictions. Default (not set): the one consistent with cm_to_cf below (run.load_frame).
+# To test another one: 'cf', 'cm' or 'mixed' (NTAL in CM, NTOL in CF); the output then goes to <name>_lp<frame>
+_load_frame = os.environ.get('GNSS_GRACE_LOAD_FRAME', '')
 _step = os.environ.get('GNSS_GRACE_STEP', OVERRIDES.get(_region, {}).get('step', 'month'))   # 'month' or 'day'
 if _region not in REGIONS:
     raise ValueError('GNSS_GRACE_REGION=%s; known regions: %s' % (_region, ', '.join(REGIONS)))
 
 CONFIG = dict(
     name=_region + ('' if _components == 'U' else '_' + _components) + ('' if _step == 'month' else '_daily')
-         + ('' if _load_frame == 'cf' else '_lp' + _load_frame),
+         + ('_lp' + _load_frame if _load_frame else ''),
                                                 # output folder, e.g. PNW, PNW_UNE, PNW_daily
     box=REGIONS[_region],
     start='2006-01', end='2022-12',             # period
@@ -78,9 +77,11 @@ CONFIG = dict(
     nonnegative=False,                          # anomalies can be negative
     load_models=('NTAL', 'NTOL'),               # NGL/ESMGFZ load predictions removed from the series (atmosphere,
                                                 # non-tidal ocean); () keeps them. Needs download.py's loadpred/ files
-    load_frame={'cf': 'cf', 'cm': 'cm', 'mixed': {'NTAL': 'cm', 'NTOL': 'cf'}}[_load_frame],
-                                                # frame of the load predictions (GNSS_GRACE_LOAD_FRAME, see above);
-                                                # use 'cf' with cm_to_cf='ngl' (NGL's translation is total)
+    load_frame={'': None, 'cf': 'cf', 'cm': 'cm', 'mixed': {'NTAL': 'cm', 'NTOL': 'cf'}}[_load_frame],
+                                                # frame of the load predictions. None: consistent with cm_to_cf. With
+                                                # 'grace' NTAL in CM and NTOL in CF, because the geocentre motion of the
+                                                # mascons holds the land water and the ocean but not the atmosphere
+                                                # over land; with 'ngl' both in CF, because NGL's translation is total
     cm_to_cf='grace',                           # series in CM, Love numbers in CF: 'grace' converts with the geocentre
                                                 # motion of the global grace_file (consistent with the comparison),
                                                 # 'ngl' with NGL's translation (needs download.py's loadpred_cmcf/

@@ -77,7 +77,8 @@ class MonthlyInversion:
         """
         :param basis: any PyGLoad Basis (GreenFunctionBasis, SphericalHarmonicBasis, SlepianBasis)
         :param lln: LoveNumber object (choose the frame consistent with the GNSS series, e.g. CF for seasonal loads)
-        :param dataset: GNSSDataset (src.preprocessing)
+        :param dataset: GNSSDataset (src.preprocessing), in the frame of the Love numbers: NGL IGS20 series must be converted
+                        first with observations.grace.cm_to_cf (user guide, "Read first")
         :param components: subset of dataset.components, e.g. ('U',) or ('U', 'N', 'E')
         :param R: regularisation matrix (src.inversion.regularization); default identity
         :param weights: 'station' (one sigma per station and component, the median over months; fast) or 'month'

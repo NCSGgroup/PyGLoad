@@ -15,10 +15,10 @@ clean() removes trend, offsets and (optionally) post-seismic terms and keeps the
 which hold the loading signal. It also computes quality-control figures for every station and rejects stations that
 fail the thresholds; net.qc_table() lists them, net.rejected says why the others were dropped.
 
-Reference frame: NGL series (IGS14/IGS20) are in the centre-of-mass frame (CM), also for seasonal loading (NGL
-README_loadpred), whereas the load Love numbers are usually taken in the centre-of-figure frame (CF;
-LoveNumber.convert(Frame.CF)). Convert the series first: observations.grace.cm_to_cf subtracts the ITRF2020 seasonal
-translation that the IGS20 series carry (as NGL's CM:CF files; user guide, section 9.5). Subtract load predictions in CF.
+Reference frame: NGL IGS20 series carry the seasonal translation of ITRF2020, i.e. they are in the centre-of-mass frame (CM) at
+seasonal periods; IGS14 and older series are not. The load Love numbers are taken in the centre-of-figure frame (CF;
+LoveNumber.convert(Frame.CF)). Convert IGS20 series before the inversion with observations.grace.cm_to_cf(dataset), do not
+convert IGS14 series, and subtract load predictions in CF (user guide, "Read first").
 
 Common-mode error: a network-wide common mode also contains regional loading (every station is loaded), so it is not
 removed here. For seasonal loading, estimate one offset per epoch and component in the inversion

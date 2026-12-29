@@ -21,8 +21,8 @@ python examples/sample_pnw.py UNE                  # vertical and horizontal, ab
 Expected output (`<data root>/output/sample_PNW/summary.txt`):
 
 ```
-GNSS vs GRACE over the land in (41.0, 50.0, -125.0, -116.0), 172 common months, both detrended: r = 0.89, RMS = 43.2 mm,
-NSE = 0.79, amplitude ratio = 0.96; formal 1-sigma of the GNSS series: median 7.1 mm
+GNSS vs GRACE over the land in (41.0, 50.0, -125.0, -116.0), 172 common months, both detrended: r = 0.91, RMS = 40.9 mm,
+NSE = 0.81, amplitude ratio = 1.05; formal 1-sigma of the GNSS series: median 7.1 mm
 ```
 
 Small differences (third digit) are possible with other BLAS libraries.
@@ -31,7 +31,7 @@ Small differences (third digit) are possible with other BLAS libraries.
 
 | File (under `input/`) | Content | Source and terms |
 |---|---|---|
-| `sample/PNW_dataset_UNE.npz` | 508 NGL stations in 41–50° N, 125–116° W; monthly displacement anomalies 2006–2022 (U, N, E) and their sigmas [m] (`GNSSDataset.load`) | Derived from NGL IGS20 daily series (Blewitt et al., 2018) with `studies/GNSS_GRACE/run.py`, step 1: offsets and trajectory removed, ESMGFZ non-tidal atmospheric and ocean loading (Dill and Dobslaw, 2013, CF frame) removed, converted from CM to CF with the seasonal geocentre motion of the CSR mascons. Cite NGL and ESMGFZ when you use it |
+| `sample/PNW_dataset_UNE.npz` | 508 NGL stations in 41–50° N, 125–116° W; monthly displacement anomalies 2006–2022 (U, N, E) and their sigmas [m] (`GNSSDataset.load`) | Derived from NGL IGS20 daily series (Blewitt et al., 2018) with `studies/GNSS_GRACE/run.py`, step 1: offsets and trajectory removed, ESMGFZ non-tidal atmospheric and ocean loading (Dill and Dobslaw, 2013, CF frame) removed, converted from CM to CF with the seasonal translation of ITRF2020 (Altamimi et al., 2023). Cite NGL and ESMGFZ when you use it |
 | `mascon/CSR_RL0603_mascons_PNW_sample.nc` | CSR GRACE/GRACE-FO RL06.3 mascons, 29–62° N, 137–104° W, all months to the release date | Subset of Save (2020), doi:10.15781/cgq9-nh24; Save et al. (2016) |
 | `LLN/Wang.dat` | Load Love numbers to degree 13 000 (PREM, Wang et al., 2012) | Wang et al. (2012), Computers & Geosciences 49, 190–199 |
 | `land_mask/land_mask_res0.1.h5` | Global 0.1° land mask (1 = land) | Land mask of the W3RA hydrological model (van Dijk et al., 2013) at 0.1°, as used in PyGLDA (Yang et al., 2025b) |

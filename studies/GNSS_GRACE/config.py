@@ -3,6 +3,9 @@ Settings of the GNSS-GRACE study; edit here, then run download.py (once, with in
 The region is chosen with the environment variable GNSS_GRACE_REGION (default PNW), e.g.
 
     GNSS_GRACE_REGION=CA python studies/GNSS_GRACE/run.py
+
+The settings load_models, load_frame and cm_to_cf below are for NGL IGS20 series. Other GNSS series can be in another frame: read
+"Read first: the reference frame of your GNSS data" in doc/user_guide.md before you use them here.
 """
 import os
 
@@ -20,7 +23,7 @@ OVERRIDES = {
                    window=('2017-08-01', '2017-10-10'),               # days inverted (Milliner et al., 2018)
                    buffer=1.0,                                        # dense network, local event: cells 1 deg beyond it
                    # common mode stacked from the stations NW of the rain, as Milliner et al. (2018) did. The regional
-                   # level depends on this choice (peak 32 Gt with it, 56 Gt with a ring of stations 700-1300 km away:
+                   # level depends on this choice (peak 32 Gt with it, 57 Gt with a ring of stations 700-1300 km away:
                    # cme_reference=dict(center=(29.8, -95.0), min_km=700, max_km=1300)), because every reference
                    # carries its own slow signal; see the paper's Harvey section
                    cme_reference=(31.0, 33.5, -99.0, -97.0),

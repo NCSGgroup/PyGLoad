@@ -4,7 +4,7 @@
 #
 #   <data root>/input/    external sources, only read by PyGLoad
 #       LLN/              load Love numbers and Green's functions
-#       gnss/NGL/         NGL station list, steps file, tenv3/, loadpred/, loadpred_cmcf/ (studies/GNSS_GRACE/download.py)
+#       gnss/NGL/         NGL station list, steps file, tenv3/, loadpred/ (studies/GNSS_GRACE/download.py)
 #       land_mask/        land_mask_res0.1.h5
 #       mascon/           GRACE mascon NetCDF (a symbolic link is fine) and the 2-degree extract mascon.txt
 #       shp/              region outlines (China, NorthAmerica, ...)

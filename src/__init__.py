@@ -2,6 +2,12 @@
 PyGLoad: elastic loading deformation of the Earth (GNSS displacement, geoid, gravity) from surface water loads,
 and the inversion of GNSS observations for those loads, with a choice of basis functions (Yang et al., 2025).
 
+READ FIRST - reference frame: know which frame your GNSS series are in. PyGLoad inverts displacements in the CF frame.
+NGL IGS20 series carry the seasonal translation of ITRF2020 (CM) and must be converted, observations.grace.cm_to_cf(dataset);
+ITRF2014/IGS14 and older series are CF at seasonal periods and must not. Subtract load predictions (NTAL, NTOL) in CF.
+With the wrong choice the annual water storage is tens of per cent wrong although the data fit is good. See the user guide,
+"Read first: the reference frame of your GNSS data".
+
 The code lives in the folder src/ of the repository and is imported from the repository folder, as in PyGLDA v2:
 scripts put that folder on the path (see examples/ and studies/), then `from src.basis ... import ...` or
 `import src as pgl`. The main classes are available directly:

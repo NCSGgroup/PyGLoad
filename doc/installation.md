@@ -84,7 +84,7 @@ The data root is organised by role:
 <data root>/
 ├── input/               external sources, only read by PyGLoad
 │   ├── LLN/             load Love numbers and Green's functions
-│   ├── gnss/NGL/        DataHoldings.txt, steps.txt, tenv3/, loadpred/<model>.<frame>/, loadpred_cmcf/
+│   ├── gnss/NGL/        DataHoldings.txt, steps.txt, tenv3/, loadpred/<model>.<frame>/
 │   │                    (all written by studies/GNSS_GRACE/download.py)
 │   ├── land_mask/       land_mask_res0.1.h5 (removing ocean cells in src.mesh)
 │   ├── mascon/          GRACE mascon NetCDF (a symbolic link is fine) and its 2-degree extract mascon.txt

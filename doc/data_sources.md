@@ -7,7 +7,7 @@ sample data package (see [sample_data.md](sample_data.md)) contains only the ite
 |---|---|---|---|---|
 | GNSS daily position series (tenv3, IGS20) and steps file | preprocessing | Nevada Geodetic Laboratory (NGL), geodesy.unr.edu; downloaded by `studies/GNSS_GRACE/download.py` | free use with citation (NGL terms of use) | Blewitt et al. (2018) |
 | Non-tidal atmospheric (NTAL) and ocean (NTOL) loading predictions per station | corrections | ESMGFZ products, distributed by NGL at `geodesy.unr.edu/gps_timeseries/loadpredictions/{ntal,ntol}.{cm,cf}/<site>` (both frames; stored in `input/gnss/NGL/loadpred/<model>.<frame>/`; PyGLoad uses CF by default); the older combined files `tenv3_loadpredictions/SITE.tenv3` (CF) were withdrawn by NGL in 2026 | free use with citation | Dill and Dobslaw (2013) |
-| CM → CF translation per station (optional) | frame conversion | NGL (stored in `input/gnss/NGL/loadpred_cmcf/`) | as NGL | Blewitt et al. (2018) |
+| CM → CF translation per station (optional) | frame conversion | NGL (`loadpredictions/cmcf`); not needed, PyGLoad computes the same ITRF2020 translation (`src/earth/geocentre.py`) | as NGL | Blewitt et al. (2018) |
 | CSR GRACE/GRACE-FO RL06.3 mascons | far field, geocentre motion, comparison (subset in sample) | Center for Space Research, University of Texas at Austin | free use with citation | Save (2020), doi:10.15781/cgq9-nh24; Save et al. (2016) |
 | JPL RL06.3 mascons (optional) | comparison | NASA JPL / PO.DAAC | free use with citation | Watkins et al. (2015); Wiese et al. (2016) |
 | Load Love numbers (PREM, iasp91, ak135 and crustal variants) | all bases (Wang.dat in sample) | Wang et al. (2012), supplementary tables | academic use with citation | Wang et al. (2012) |

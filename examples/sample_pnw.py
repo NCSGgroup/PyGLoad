@@ -13,8 +13,8 @@ Inputs, under <data root>/input/ (the sample data package unpacks into this layo
     LLN/Wang.dat                                      load Love numbers (Wang et al., 2012)
     land_mask/land_mask_res0.1.h5                     0.1-degree land mask
 Outputs in <data root>/output/sample_PNW/: series.csv (regional EWH, formal 1-sigma, mass, GRACE), summary.txt.
-Expected: vertical r = 0.89, NSE = 0.79 (detrended), formal 1-sigma about 7 mm, in about a minute;
-UNE r = 0.90, NSE = 0.81.
+Expected: vertical r = 0.91, NSE = 0.81 (detrended), formal 1-sigma about 7 mm, in about a minute;
+UNE r = 0.92, NSE = 0.84.
 """
 import sys
 import time

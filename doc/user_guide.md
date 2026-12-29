@@ -13,6 +13,8 @@
 
 ## Table of Contents
 
+**[Read first: the reference frame of your GNSS data](#read-first-the-reference-frame-of-your-gnss-data)**
+
 1. [Concept](#1-concept)
 2. [Installation and data](#2-installation-and-data)
 3. [Conventions](#3-conventions)
@@ -39,6 +41,68 @@
 12. [Tests and demos](#12-tests-and-demos)
 13. [Known limitations](#13-known-limitations)
 14. [References](#14-references)
+
+---
+
+## Read first: the reference frame of your GNSS data
+
+Water storage from GNSS is only as good as the correction of the series. The most common mistake is not in the inversion but
+before it: series and Love numbers in different frames.
+
+**Two motions.** Water, ocean and atmosphere (1) deform the ground near a station, and (2) shift the centre of mass of the
+whole Earth system (CM) relative to the centre of figure of its surface (CF). In a CM frame every station moves by the shift,
+also where the ground does not deform. Only the deformation tells something about the water below the network. PyGLoad
+therefore inverts displacements in CF with CF Love numbers, and the shift must be removed first.
+
+**The question is not what the Earth did, but what is in your series.** The shift enters the series when the daily network is
+aligned to a reference frame, and exactly the same shift must be taken out again.
+
+| Your series | What they carry | What to do |
+|---|---|---|
+| NGL, IGS20 (ITRF2020) | the seasonal (annual and semi-annual) translation of ITRF2020, because JPL's transformation parameters use the ITRF2020 seasonal station motions (Bogusz et al., 2025); no day-to-day geocentre motion | `cm_to_cf(dataset)`: subtracts this translation, as NGL's CM:CF files do |
+| ITRF2014 / IGS14 and older (e.g. NGL IGS14) | no seasonal translation: CF at seasonal periods, CM only in the long term | no conversion (NGL's IGS14 series have annual errors of about 1 mm from their alignment; prefer IGS20) |
+| series already converted by the provider | nothing | no conversion |
+| other alignments, regional networks, positions without alignment | depends on the processing | read the documentation and make the check below |
+
+**Load predictions (NTAL, NTOL).** Subtract them in **CF**. The CM version also contains the day-to-day geocentre motion of the
+atmosphere and ocean, which aligned series do not contain. For 447 NGL stations the CM version of NTAL raised the day-to-day
+scatter of the network in the north component from 0.9 to 1.6 mm. Make sure that the provider has not removed the loads already.
+
+**Do not mix sources.** The seasonal geocentre motion from GRACE is a valid estimate of the Earth's motion, but it is not the one
+in the NGL series. The annual motion of the same 447 stations (southern USA and Mexico, 2012-2021, network median):
+
+| | expected from water (GRACE, CF) | after subtracting GRACE degree 1 | after subtracting ITRF2020 |
+|---|---|---|---|
+| north | 0.74 mm | 2.38 mm | 0.70 mm |
+| up | 2.24 mm | 1.82 mm | 2.24 mm |
+| east | 0.23 mm | 1.12 mm | 0.45 mm |
+
+**Check your own data.** Compare the annual motion of the network median with the one that the water should cause. The horizontal
+components are the best test, because loading moves them little: a common annual motion of 2-4 mm is a frame problem, not water.
+
+```python
+import numpy as np
+import src as pgl
+from src.observations.grace import Mascon, far_field, cm_to_cf
+from src.preprocessing.series import epoch_to_decyear
+
+def annual(epochs, x):                                    # amplitude [mm] and day of the maximum
+    t, ok = np.array([epoch_to_decyear(str(e)) for e in epochs]), np.isfinite(x)
+    H = np.c_[np.ones_like(t), t - t.mean(), np.cos(2 * np.pi * t), np.sin(2 * np.pi * t)]
+    c = np.linalg.lstsq(H[ok], x[ok], rcond=None)[0]
+    return "%.2f mm on day %.0f" % (1e3 * np.hypot(c[2], c[3]), np.degrees(np.arctan2(c[3], c[2])) % 360 / 360 * 365)
+
+lln = pgl.LoveNumber().config(lmax=13000, method=pgl.LLN_Data.Wang).get_Love_number()
+lln.convert(pgl.Frame.CF)
+mascon = Mascon.read('<global mascon file>').anomalies(('2012-01', '2021-12'))
+for name, ds in (('as they are', dataset), ('ITRF2020 translation removed', cm_to_cf(dataset))):
+    for c in ('N', 'E', 'U'):
+        months, water = far_field(mascon, ds.lat, ds.lon, lln, None, c, land=True, near=12.0)     # all land water, CF
+        print(name, c, annual(ds.months, np.nanmedian(ds.values[c], axis=1)), annual(months, np.median(water, axis=1)))
+```
+
+Keep the version that agrees with the water load in amplitude and phase. [Section 9.5](#95-degree-1-reference-frames-and-geocentre-motion)
+gives the details of the implementation.
 
 ---
 
@@ -94,7 +158,7 @@ the top level (`import src as pgl`: `pgl.LoveNumber`, `pgl.GreenFunctionBasis`, 
 | Package (folder) | Content |
 |---|---|
 | `src.config` (`src/config.py`) | data root: `FileTool.get_input_dir()`, `get_cache_dir()`, `get_output_dir()`, ... |
-| `src.earth` | load Love numbers (`love_numbers.py`) and observable definitions (`observables.py`) |
+| `src.earth` | load Love numbers (`love_numbers.py`), observable definitions (`observables.py`) and the seasonal geocentre motion of ITRF2020 (`geocentre.py`) |
 | `src.basis` | common interface `base.py` (class `Basis`); `slepian.py` (class `SlepianBasis`) |
 | `src.basis.spherical_harmonic` | `data_class.py` (SHC, GRID), `harmonic.py`, `convert_shc.py`, `sh_basis.py` |
 | `src.basis.green` | Legendre polynomials, point-load (`kernel_point.py`) and disk-load (`kernel_disk.py`) kernels, `gf_basis.py` |
@@ -124,7 +188,8 @@ Scripts outside the library: `examples/` (one feature each) and `studies/` (repr
   (Farrell, 1972); geographic components are obtained with `Displacement.North` / `Displacement.East`. Gravity is
   positive for an increase of gravity. Line of sight is positive towards the satellite.
 - **Reference frame.** The Love-number files are in the CE frame; use `LoveNumber.convert()` for CM or CF
-  ([Section 4](#4-load-love-numbers)). Degree 1 matters for geocentre-sensitive comparisons such as GNSS.
+  ([Section 4](#4-load-love-numbers)). GNSS series must be in the same frame as the Love numbers:
+  [Read first](#read-first-the-reference-frame-of-your-gnss-data).
 
 ---
 
@@ -549,18 +614,15 @@ net.save_qc('qc.csv')                                                      # why
 | `spatial_filter(radius_km=500)` | rejects stations moving against their neighbours (e.g. poroelastic) or far from them |
 | `to_dataset(components, reference)` | monthly anomalies over a common reference period (default: the months shared by all stations) |
 
-Frame: NGL series (IGS14/IGS20) are in the centre-of-mass frame (CM), also for seasonal loading. Use Love numbers in
-the CF frame (`LoveNumber.convert(Frame.CF)`) and convert the series first; [Section 9.5](#95-degree-1-reference-frames-and-geocentre-motion)
-describes the whole process.
+Frame: NGL IGS20 series carry the seasonal translation of ITRF2020 (CM); IGS14 series do not. Use Love numbers in the CF frame
+(`LoveNumber.convert(Frame.CF)`) and convert the series first: `observations.grace.cm_to_cf`. See
+[Read first](#read-first-the-reference-frame-of-your-gnss-data) and [Section 9.5](#95-degree-1-reference-frames-and-geocentre-motion).
 
 Load-model corrections: `ngl.load_corrections(folder, sites, models=('NTAL', 'NTOL'), frame=...)` returns the NGL/ESMGFZ
-predictions to subtract in `clean(corrections=...)`. `frame` is `'cf'`, `'cm'`, or one frame per model, e.g.
-`{'NTAL': 'cm', 'NTOL': 'cf'}`; default `'cf'`. In `studies/GNSS_GRACE` it is the setting `load_frame` (default `'cf'`), chosen
-with the environment variable `GNSS_GRACE_LOAD_FRAME` = `cf` | `cm` | `mixed` (NTAL in CM, NTOL in CF); runs other than `cf` write to `<name>_lpcm` or
-`<name>_lpmixed`. `download.py` fetches NTAL and NTOL in both frames into `loadpred/<model>.<frame>/<site>` (e.g.
-`loadpred/ntal.cm/p059`); NGL's older combined files `loadpred/SITE.tenv3` hold the CF predictions and are still read when all
-frames are `'cf'`. See
-[Section 9.5](#95-degree-1-reference-frames-and-geocentre-motion) for the choice.
+predictions to subtract in `clean(corrections=...)`. `frame` is `'cf'` (default), `'cm'`, or one frame per model, e.g.
+`{'NTAL': 'cm', 'NTOL': 'cf'}`. Keep `'cf'` ([Read first](#read-first-the-reference-frame-of-your-gnss-data)). `download.py` fetches NTAL and NTOL in
+both frames into `loadpred/<model>.<frame>/<site>` (e.g. `loadpred/ntal.cf/p059`); NGL's older combined files
+`loadpred/SITE.tenv3` hold the CF predictions and are still read when all frames are `'cf'`.
 
 ### 9.2 Monthly inversion and comparison with GRACE
 
@@ -605,7 +667,7 @@ choice with a checkerboard test.
 **Formal uncertainty.** `inv.regional_sigma(res, glat, glon, inside)` gives the 1-sigma of the regional mean of each
 epoch: the data noise propagated through the regularised solution and scaled by the a-posteriori unit weight. It
 does not contain the regularisation bias (use checkerboard tests) or errors of the corrections; in the example
-studies it is about 7 mm, far below the 44-59 mm differences from hydrological models, which are therefore dominated
+studies it is about 7 mm, far below the 43-59 mm differences from hydrological models, which are therefore dominated
 by systematic errors. `studies/GNSS_GRACE/run.py` writes it to `series.csv` (`gnss_sigma_mm`).
 
 ### 9.3 Load outside the inverted region (far field)
@@ -663,41 +725,45 @@ complete daily setup.
 
 ### 9.5 Degree 1: reference frames and geocentre motion
 
-The GNSS series and the Love numbers must be in the same frame. NGL series are in the centre-of-mass frame (CM): besides the
-deformation they contain the geocentre motion, the shift of CM relative to the centre of figure (CF) that water, ocean and
-atmosphere cause together. PyGLoad converts everything to CF. The process in `studies/GNSS_GRACE`:
+[Read first](#read-first-the-reference-frame-of-your-gnss-data) explains the issue and what to do with other GNSS series. This is
+the process of `studies/GNSS_GRACE` for the NGL IGS20 series:
 
 | Step | What happens | Function |
 |---|---|---|
-| 1 | read the NGL series (CM, IGS20) | `preprocessing.ngl` |
-| 2 | subtract the atmospheric and ocean loading predictions (NTAL, NTOL; CF by default), then remove offsets, trend, outliers | `ngl.load_corrections`, `GNSSNetwork.clean` |
+| 1 | read the NGL series (IGS20, seasonal motions relative to CM) | `preprocessing.ngl` |
+| 2 | subtract the atmospheric and ocean loading predictions (NTAL, NTOL) in CF, then remove offsets, trend, outliers | `ngl.load_corrections`, `GNSSNetwork.clean` |
 | 3 | monthly means or daily epochs | `monthly()`, `daily()` |
-| 4 | geocentre motion T(X, Y, Z) from the global mascons: the displacement of the global load at 400 evenly spread points with CM minus CF Love numbers, fitted by a translation | `observations.grace.geocentre` |
-| 5 | keep the mean, annual and semi-annual terms of T, project them on up, north and east of each station, detrend, subtract: CM to CF | `observations.grace.cm_to_cf` |
-| 6 | degree-1 Love numbers to CF: h1, l1 and k1 minus (h1 + 2 l1)/3 (Blewitt, 2003); higher degrees do not depend on the frame | `LoveNumber.convert(Frame.CF)` |
-| 7 | far field and inversion with these Love numbers | `remove_far_field`, `MonthlyInversion` |
+| 4 | subtract the ITRF2020 seasonal translation, projected on up, north and east of each station: CM to CF | `observations.grace.cm_to_cf`, `earth.geocentre.itrf2020_translation` |
+| 5 | degree-1 Love numbers to CF: h1, l1 and k1 minus (h1 + 2 l1)/3 (Blewitt, 2003); higher degrees do not depend on the frame | `LoveNumber.convert(Frame.CF)` |
+| 6 | far field and inversion with these Love numbers | `remove_far_field`, `MonthlyInversion` |
+
+The translation is computed from Table 3 of Altamimi et al. (2023): annual amplitudes 1.23, 3.48 and 2.76 mm in X, Y and Z,
+semi-annual 0.49, 0.22 and 1.19 mm. It equals NGL's CM:CF files (`loadpredictions/cmcf`) to 0.003 mm and is available for every
+station and epoch, so no file has to be downloaded.
 
 Settings in `config.py`:
 
-| `cm_to_cf` | Geocentre motion | Contains | Consistent `load_frame` |
-|---|---|---|---|
-| `'grace'` (default) | seasonal degree 1 of the global mascon solution | land water and ocean, not the atmosphere over land (removed in the GRACE processing) | `{'NTAL': 'cm', 'NTOL': 'cf'}`; the default `'cf'` is an approximation for the atmosphere |
-| `'ngl'` | NGL's translation: the ITRF2020 seasonal model (Altamimi et al., 2023), based on satellite laser ranging; subtracted in step 2 with the load predictions (`load_corrections(..., cmcf_folder=...)`), replaces steps 4 and 5 | the total annual and semi-annual motion | `'cf'` |
-| `False` | none: series in CM, Love numbers in CF | -- | only to test the size of the correction (+54 % and +57 % in annual amplitude) |
-
-**Which one?** `'ngl'` is complete and independent of GRACE. `'grace'` uses the same degree 1 as the GRACE product that the
-result is compared with. Neither is known to be more accurate: recent estimates of the annual motion agree within about 2.5 mm
-per axis (Argus et al., 2026). In the example studies (Pacific Northwest, California; detrended, against LISFLOOD):
-
-| Setting | NSE | Amplitude ratio GNSS/LISFLOOD |
+| `cm_to_cf` | Translation that is subtracted | Use |
 |---|---|---|
-| `'grace'`, NTAL and NTOL in CF (default) | 0.80, 0.59 | 0.93, 1.30 |
-| `'grace'`, NTAL in CM, NTOL in CF | 0.77, 0.58 | |
-| `'ngl'`, NTAL and NTOL in CF | 0.81, 0.58 | 1.02, 1.41 |
+| `'ngl'` (default) | the ITRF2020 seasonal model, which the NGL IGS20 series carry | NGL IGS20 series |
+| `'grace'` | the seasonal degree 1 of the global mascon solution (`observations.grace.geocentre`; without the atmosphere over land) | tests: it leaves the difference from ITRF2020 in the series |
+| `False` | none | series that are in CF already; or to test the size of the correction |
 
-Report both when the amplitude matters, and prefer `'ngl'` (with `far_field_model`) when the result must be independent of GRACE,
-e.g. to validate or assimilate it together with GRACE. Both options correct seasonal motion only: non-seasonal geocentre motion
-stays in the series (in daily studies the common-mode removal takes out much of it), and trends are removed station by station.
+`load_frame='cf'` is the frame of NTAL and NTOL. For tests, the environment variables `GNSS_GRACE_CM_TO_CF` (`ngl`, `grace`, `none`) and
+`GNSS_GRACE_LOAD_FRAME` (`cf`, `cm`, `mixed`) change these two settings; the output then goes to `<name>_cm<option>` or `<name>_lp<frame>`.
+
+Effect in the example studies (Pacific Northwest, California; detrended monthly series against LISFLOOD):
+
+| Setting | Annual amplitude | NSE | Amplitude ratio GNSS/LISFLOOD |
+|---|---|---|---|
+| `'ngl'` (default) | -- | 0.81, 0.58 | 1.03, 1.41 |
+| `'grace'` | -10 %, -9 % | 0.80, 0.59 | 0.93, 1.30 |
+| `False` | +40 %, +47 % | 0.62, 0.05 | 1.42, 2.04 |
+
+The agreement with a model does not tell the first two apart; the test of the network motion in
+[Read first](#read-first-the-reference-frame-of-your-gnss-data) does.
+
+Non-seasonal geocentre motion is not in the series and needs no correction. Trends are removed station by station.
 
 ---
 
@@ -733,7 +799,7 @@ stays in the series (in daily studies the common-mode removal takes out much of 
 ## 12. Tests and demos
 
 ```bash
-python -m pytest tests -q       # 63 tests (those needing <data root>/input/LLN are skipped without it)
+python -m pytest tests -q       # 64 tests (those needing <data root>/input/LLN are skipped without it)
 python examples/sample_pnw.py   # the sample data chain (doc/sample_data.md), about 1 min
 python examples/slepian_truncation.py # Slepian truncation error over a regional mask
 python studies/China/basis_comparison.py   # all bases over China, CSR mascon load (~10 min)
@@ -767,14 +833,14 @@ choice of the regularisation, the far field, the frame conversion and an end-to-
 
 - Altamimi, Z., Rebischung, P., Collilieux, X., Métivier, L., & Chanard, K. (2023). ITRF2020: an augmented reference frame
   refining the modeling of nonlinear station motions. *Journal of Geodesy*, 97, 47. https://doi.org/10.1007/s00190-023-01738-w
-- Argus, D. F., Gaastra, K. M., Haines, B. J., et al. (2026). Estimation and cause of the seasonal oscillation between
-  Earth's centre of mass and centre of figure. *Geophysical Journal International*, 247(2), ggag314.
 - Bevis, M., Melini, D., & Spada, G. (2016). On computing the geoelastic response to a disk load. *Geophysical
   Journal International*, 205(3), 1804-1812. https://doi.org/10.1093/gji/ggw115
 - Blewitt, G., Hammond, W. C., & Kreemer, C. (2018). Harnessing the GPS data explosion for interdisciplinary science.
   *Eos*, 99. https://doi.org/10.1029/2018EO104623
 - Blewitt, G. (2003). Self-consistency in reference frames, geocenter definition, and surface loading of the solid
   Earth. *Journal of Geophysical Research*, 108(B2), 2103. https://doi.org/10.1029/2002JB002082
+- Bogusz, J., Rebischung, P., & Klos, A. (2025). Impact of alignment strategy to the reference frame on the 3D annual
+  station motions from different GNSS solutions. *Journal of Geodesy*, 99, 93. https://doi.org/10.1007/s00190-025-02009-6
 - Chung, J., Nagy, J. G., & O'Leary, D. P. (2008). A weighted-GCV method for Lanczos-hybrid regularization.
   *Electronic Transactions on Numerical Analysis*, 28, 149-167.
 - Dill, R., & Dobslaw, H. (2013). Numerical simulations of global-scale high-resolution hydrological crustal

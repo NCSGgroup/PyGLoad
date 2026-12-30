@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use PyGLoad, please cite the software and the paper below."
-title: "PyGLoad: terrestrial water storage from GNSS loading with interchangeable and verified basis functions"
+title: "PyGLoad: a Python toolbox for GNSS loading and water storage inversion"
 type: software
 version: 1.0.0
 date-released: 2026-12-30

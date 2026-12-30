@@ -89,8 +89,7 @@ Data never live in the code folder: inputs, caches and results all go to the dat
 
 Please cite the software release and the papers:
 
-> Yang, F. (2026). PyGLoad: terrestrial water storage from GNSS loading with interchangeable and verified basis
-> functions (v1.0.0) [Software]. Zenodo.
+> Yang, F. (2026). PyGLoad: a Python toolbox for GNSS loading and water storage inversion (v1.0.0) [Software]. Zenodo.
 > https://doi.org/10.5281/zenodo.25796938
 
 > Yang, F., Schumacher, M., Mehrnegar, N., Zhang, W., & Forootan, E. PyGLoad: terrestrial water storage from GNSS loading with

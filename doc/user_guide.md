@@ -908,8 +908,7 @@ choice of the regularisation, the far field, the frame conversion and an end-to-
 
 ## 13. Known limitations
 
-- The infinite LGF of Sect. 5 of the paper is not implemented (the paper's reference solution was computed with
-  LoadVCD).
+- The infinite LGF of Sect. 5 of the paper is not implemented.
 - Surface gravity is not available for D-LGF / CD-LGF (`DiskLoad.getGravity` raises).
 - `LGF_Kummer.getGeoidheight` excludes degree 0 while the truncated and disk kernels include it.
 - Tilt, strain and deflection of the vertical are not implemented.

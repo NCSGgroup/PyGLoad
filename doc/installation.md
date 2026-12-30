@@ -92,7 +92,7 @@ The data root is organised by role:
 │   ├── sample/          the sample data set (doc/sample_data.md)
 │   ├── shp/             region outlines: China/, NorthAmerica/, ...
 │   ├── stations/        station lists and observations, e.g. fu2015_*_digitized.txt
-│   └── reference/       solutions of other software for comparison, e.g. loadvcd.txt (LoadVCD)
+│   └── reference/       reference solutions for comparison (optional, not distributed)
 ├── cache/               built by PyGLoad, regenerable and reused
 │   ├── LGD_template*/   CD-LGF templates
 │   ├── mask/            regional masks (.h5) from src.mesh

@@ -342,7 +342,7 @@ def compare_yang_shen():
     green = green[:, 0]
     # sh = sh[:, index]
 
-    shen = np.loadtxt(INPUT + 'reference/loadvcd.txt', skiprows=1, usecols=2)
+    reference = np.loadtxt(INPUT + 'reference/loadvcd.txt', skiprows=1, usecols=2)
 
     res = 2
     lat, lon = GeoMathKit.global_equal_distance_grid(grid_size=res)
@@ -353,7 +353,7 @@ def compare_yang_shen():
     pygmt.config(MAP_HEADING_OFFSET=0, MAP_TITLE_OFFSET=0.1)
     pygmt.config(FONT_ANNOT='11p', COLOR_NAN='grey')
     pygmt.makecpt(cmap='haxby', series=[-10, 10], background='w')
-    grid1 = pygmt.xyz2grd(y=lat.flatten(), x=lon.flatten(), z=shen.flatten() - sh.flatten(),
+    grid1 = pygmt.xyz2grd(y=lat.flatten(), x=lon.flatten(), z=reference.flatten() - sh.flatten(),
                           spacing=(res, res), region=region)
 
     fig.grdimage(
@@ -361,7 +361,7 @@ def compare_yang_shen():
         cmap=True,
         # frame=['WSne']+ ['xf10', 'yf1'] + ['+t(d) Weak > 0.3'],
         frame=['xf30',
-               'yf15'] + ['+t(a) Shen minus SH'],
+               'yf15'] + ['+t(a) Reference minus SH'],
         dpi=100,
         projection='Q12c',
         region=region,
@@ -403,10 +403,10 @@ def compare_yang_shen():
     fig.colorbar(position="JBC+w8.5c/0.25c+h+o-1.2c/0.6c", frame=['xaf', 'yf+luplift (mm)'])
 
     #
-    '''Green:  Fan - Shen'''
+    '''Green: PyGLoad - reference'''
     fig.shift_origin(xshift='-13c', yshift='-9c')
 
-    grid1 = pygmt.xyz2grd(y=lat.flatten(), x=lon.flatten(), z=-green.flatten() + shen.flatten(),
+    grid1 = pygmt.xyz2grd(y=lat.flatten(), x=lon.flatten(), z=-green.flatten() + reference.flatten(),
                           spacing=(res, res), region=region)
 
     fig.grdimage(
@@ -414,7 +414,7 @@ def compare_yang_shen():
         cmap=True,
         # frame=['WSne']+ ['xf10', 'yf1'] + ['+t(d) Weak > 0.3'],
         frame=['xf30',
-               'yf15'] + ['+t(c) Green: Shen minus Fan'],
+               'yf15'] + ['+t(c) Green: Reference minus PyGLoad'],
         dpi=100,
         projection='Q12c',
         region=region,
@@ -435,8 +435,8 @@ def compare_yang_shen():
 
 def cal_SH_loss():
     from src.basis.spherical_harmonic.data_class import GRID, Enums
-    shen = np.loadtxt(INPUT + 'reference/loadvcd.txt', skiprows=1, usecols=2)
-    # shen = np.load(TEMP + '100_dis2.npy') * 1000
+    reference = np.loadtxt(INPUT + 'reference/loadvcd.txt', skiprows=1, usecols=2)
+    # reference = np.load(TEMP + '100_dis2.npy') * 1000
 
     res = 2
     lat, lon = GeoMathKit.global_equal_distance_grid(grid_size=res)
@@ -448,7 +448,7 @@ def cal_SH_loss():
     pygmt.config(MAP_HEADING_OFFSET=0, MAP_TITLE_OFFSET=0.1)
     pygmt.config(FONT_ANNOT='11p', COLOR_NAN='grey')
     pygmt.makecpt(cmap='haxby', series=[-50, 50], background='w')
-    grid1 = pygmt.xyz2grd(y=lat.flatten(), x=lon.flatten(), z=shen.flatten(),
+    grid1 = pygmt.xyz2grd(y=lat.flatten(), x=lon.flatten(), z=reference.flatten(),
                           spacing=(res, res), region=region)
 
     fig.grdimage(
@@ -474,7 +474,7 @@ def cal_SH_loss():
     lat, lon = GeoMathKit.global_equal_distance_grid(grid_size=res)
     region = [min(lon), max(lon), min(lat), max(lat)]
 
-    gd = GRID(grid=shen.reshape((90, 180)), lat=lat, lon=lon)
+    gd = GRID(grid=reference.reshape((90, 180)), lat=lat, lon=lon)
     sh = gd.analysis(lmax=None, from_type=Enums.PhysicalDimensions.Dimensionless, to_type=Enums.PhysicalDimensions.Dimensionless)
     disp = sh.synthesis(grid_space=res, from_type=Enums.PhysicalDimensions.Dimensionless,
                         to_type=Enums.PhysicalDimensions.Dimensionless).value
@@ -504,7 +504,7 @@ def cal_SH_loss():
     fig.colorbar(position="JBC+w8.5c/0.25c+h+o-1.2c/0.6c", frame=['xaf', 'yf+luplift (mm)'])
 
     ''''''
-    grid1 = pygmt.xyz2grd(y=lat.flatten(), x=lon.flatten(), z=-disp.flatten()+shen.flatten(),
+    grid1 = pygmt.xyz2grd(y=lat.flatten(), x=lon.flatten(), z=-disp.flatten()+reference.flatten(),
                           spacing=(res, res), region=region)
 
     pygmt.makecpt(cmap='haxby', series=[-10, 10], background='w')

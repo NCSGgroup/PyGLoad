@@ -3,7 +3,7 @@ message: "If you use PyGLoad, please cite the software and the paper below."
 title: "PyGLoad: terrestrial water storage from GNSS loading with interchangeable and verified basis functions"
 type: software
 version: 1.0.0
-date-released: 2026-12-31   # set to the release date
+date-released: 2026-12-30
 doi: 10.5281/zenodo.25796938
 license: MIT
 repository-code: "https://github.com/NCSGgroup/PyGLoad"

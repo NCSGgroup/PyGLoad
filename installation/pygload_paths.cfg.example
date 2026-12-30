@@ -9,7 +9,7 @@
 #       mascon/           GRACE mascon NetCDF (a symbolic link is fine) and the 2-degree extract mascon.txt
 #       shp/              region outlines (China, NorthAmerica, ...)
 #       stations/         station lists and observations (e.g. fu2015_*_digitized.txt)
-#       reference/        solutions of other software for comparison (e.g. loadvcd.txt)
+#       reference/        optional reference solution for the forward comparison
 #   <data root>/cache/    built by PyGLoad, regenerable and reused: LGD_template*/, mask/, shp/ (generated grids)
 #   <data root>/output/   results, one folder per study (GNSS_GRACE/<region>/, sample_PNW/, China_basis_comparison/, ...)
 #   <data root>/temp/     scratch, safe to delete

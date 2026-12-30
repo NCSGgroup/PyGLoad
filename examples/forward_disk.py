@@ -322,7 +322,7 @@ def compare_SH_Green():
     pass
 
 
-def compare_yang_shen():
+def compare_with_reference():
     num = 181
     sh = np.load(TEMP + 'sh2.npy')        # from demo3_SH()
     # green = np.load(TEMP + '100_dis2.npy') * 1000
@@ -538,6 +538,6 @@ if __name__ == '__main__':
     # demo3_SH()
     # compare_SH_Green()
     # demo2_Green()
-    compare_yang_shen()
+    compare_with_reference()
     # cal_SH_loss()
     # demo2_Green_fast()

@@ -3,17 +3,37 @@
   "upload_type": "software",
   "description": "PyGLoad models the Earth's elastic deformation under surface loads and inverts GNSS displacements for terrestrial water storage. Spherical harmonics, point masses, disk-load and clustered disk-load Green's functions and Slepian functions share one design-matrix interface with the load Love numbers of several Earth models. The toolbox covers the chain from Nevada Geodetic Laboratory time series to water storage: preprocessing, non-tidal loading and reference-frame corrections, removal of the far-field load (from GRACE or a hydrological model), regularised monthly or daily inversion of vertical and horizontal displacements with formal uncertainties, and comparison with GRACE and hydrological models.",
   "creators": [
-    {"name": "Yang, Fan", "affiliation": "Geodesy Group, Department of Sustainability and Planning, Aalborg University, Denmark"},
-    {"name": "Schumacher, Maike", "affiliation": "Geodesy Group, Department of Sustainability and Planning, Aalborg University, Denmark"},
-    {"name": "Mehrnegar, Nooshin", "affiliation": "GFZ Helmholtz Centre for Geosciences, Potsdam, Germany"},
-    {"name": "Zhang, Weihang", "affiliation": "School of Earth Sciences, The Ohio State University, USA"},
-    {"name": "Forootan, Ehsan", "affiliation": "Geodesy Group, Department of Sustainability and Planning, Aalborg University, Denmark; School of Geographical Sciences, University of Bristol, United Kingdom"}
+    {
+      "name": "Yang, Fan",
+      "affiliation": "Geodesy Group, Department of Sustainability and Planning, Aalborg University, Denmark"
+    }
   ],
   "license": "MIT",
-  "keywords": ["GNSS", "hydrological loading", "terrestrial water storage", "inversion", "Green's functions", "Slepian functions", "Python"],
+  "keywords": [
+    "GNSS",
+    "hydrological loading",
+    "terrestrial water storage",
+    "inversion",
+    "Green's functions",
+    "Slepian functions",
+    "Python"
+  ],
   "related_identifiers": [
-    {"identifier": "10.1029/2025JB031662", "relation": "isSupplementTo", "scheme": "doi"},
-    {"identifier": "https://github.com/NCSGgroup/PyGLoad", "relation": "isSupplementTo", "scheme": "url"}
+    {
+      "identifier": "10.1029/2025JB031662",
+      "relation": "references",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "https://github.com/NCSGgroup/PyGLoad",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "10.5281/zenodo.25797040",
+      "relation": "isSupplementedBy",
+      "scheme": "doi"
+    }
   ],
   "grants": []
 }

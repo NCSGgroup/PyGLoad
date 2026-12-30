@@ -3,7 +3,7 @@
 A small data package lets you run the GNSS → water-storage chain without downloading NGL series or a global GRACE
 solution. It reproduces the Pacific Northwest example of the GPS Solutions paper in about a minute.
 
-**Download:** Zenodo, DOI `10.5281/zenodo.XXXXXXX` (*to be added at release*), file `PyGLoad_sample_data.zip`
+**Download:** Zenodo, DOI [`10.5281/zenodo.25797040`](https://doi.org/10.5281/zenodo.25797040), file `PyGLoad_sample_data.zip`
 (about 8 MB).
 
 ## Install
